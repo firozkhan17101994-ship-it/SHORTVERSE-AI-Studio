@@ -6,6 +6,7 @@
 <h2>SHORTVERSE AI Studio</h2><p>Paste your script and create a short video.</p>
 <textarea id="script" rows="9" placeholder="Paste your story/script here..."></textarea>
 <select id="language"><option value="Hindi">Hindi</option><option value="Urdu">Urdu</option><option value="English">English</option></select>
+<select id="aspectRatio"><option value="9:16" selected>Portrait 9:16 (Shorts/Reels)</option><option value="16:9">Landscape 16:9 (YouTube)</option></select>
 <select id="scenes"><option value="4">4 scenes</option><option value="5">5 scenes</option><option value="6">6 scenes</option><option value="7">7 scenes</option><option value="8" selected>8 scenes</option></select>
 <input id="backend" type="url" placeholder="Backend HTTPS URL" autocomplete="url">
 <button id="saveBackend" type="button">Save backend</button>
@@ -29,7 +30,7 @@
    if(script.length<20){statusEl.textContent='Please paste a script of at least 20 characters.';return;}
    statusEl.textContent='Generating your short. Please wait...';downloadEl.hidden=true;
    try{
-     const response=await fetch(base+'/api/produce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script,language:byId('language').value,scene_count:Number(byId('scenes').value)})});
+     const response=await fetch(base+'/api/produce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script,language:byId('language').value,scene_count:Number(byId('scenes').value),aspect_ratio:byId('aspectRatio').value})});
      if(!response.ok) throw new Error(await response.text());
      const data=await response.json();
      statusEl.textContent='Video generated successfully!';
