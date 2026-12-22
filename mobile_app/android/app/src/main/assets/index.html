@@ -17,13 +17,13 @@
  const backendInput=byId('backend'), statusEl=byId('status'), downloadEl=byId('download');
  try { const saved=window.localStorage.getItem('shortverse_backend'); if(saved) backendInput.value=saved; } catch(e) {}
  byId('saveBackend').addEventListener('click',function(){
-   const url=backendInput.value.trim().replace(/\\/$/,'');
+   const url=backendInput.value.trim().replace(/\/$/,'');
    if(!/^https:\\/\\//i.test(url)){statusEl.textContent='Please enter a valid HTTPS backend URL.';return;}
    try {window.localStorage.setItem('shortverse_backend',url);statusEl.textContent='Backend URL saved successfully: '+url;}
    catch(e){statusEl.textContent='Could not save URL on this device. Please check app storage permission.';}
  });
  byId('generate').addEventListener('click',async function(){
-   const base=backendInput.value.trim().replace(/\\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
+   const base=backendInput.value.trim().replace(/\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
    const script=byId('script').value.trim();
    if(!base){statusEl.textContent='Enter backend HTTPS URL and tap Save backend first.';return;}
    if(script.length<20){statusEl.textContent='Please paste a script of at least 20 characters.';return;}
