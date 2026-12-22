@@ -4,7 +4,6 @@ on:
     branches: [main]
     paths:
       - 'mobile_app/android/**'
-      - 'mobile_app/pwa/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 jobs:
@@ -16,12 +15,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
       - name: Build debug APK
         working-directory: mobile_app/android
-        run: |
-          chmod +x gradlew 2>/dev/null || true
-          gradle assembleDebug
+        run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: SHORTVERSE-AI-Studio-debug-APK
