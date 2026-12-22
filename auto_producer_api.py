@@ -22,7 +22,7 @@ class ProduceRequest(BaseModel):
     aspect_ratio: str = "9:16"
 
 def split_script(script, count):
-    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\\s+|\\n+', script) if p.strip()]
+    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
     if len(parts) <= count:
         return parts
     # Keep sentences in chronological order and distribute them evenly.
@@ -44,7 +44,7 @@ def visual_prompt(scene, index, total, ratio, character_anchor):
 
 def get_character_anchor(script):
     # Lightweight continuity hint: names and recurring capitalized/Hindi name-like tokens.
-    tokens = re.findall(r'\\b[A-Z][a-z]{2,}\\b', script)
+    tokens = re.findall(r'\b[A-Z][a-z]{2,}\b', script)
     names = list(dict.fromkeys(tokens))[:5]
     if names:
         return "Keep recurring story characters visually consistent across all scenes; character names mentioned: " + ", ".join(names)
@@ -116,7 +116,7 @@ def produce(req: ProduceRequest):
                 line = candidate
         if line: lines.append(line)
         textfile = job_dir / f"scene_{i}.txt"
-        textfile.write_text("\\n".join(lines), encoding="utf-8")
+        textfile.write_text("\n".join(lines), encoding="utf-8")
         image = job_dir / f"scene_{i}.png"
         if ai_images:
             prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
@@ -137,7 +137,7 @@ def produce(req: ProduceRequest):
         if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-700:])
         clips.append(clip)
     concat=job_dir/"concat.txt"
-    concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in clips))
+    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips))
     video=job_dir/"shortverse.mp4"
     p=subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)],capture_output=True,text=True)
     if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-700:])
