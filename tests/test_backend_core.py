@@ -351,7 +351,8 @@ class ProjectLifecycleTests(unittest.TestCase):
         tracks[1]["clips"] = [{
             "clip_id": "real-audio", "kind": "audio", "start": 0.5,
             "duration": 1.5, "source_in": 0, "source_out": None,
-            "scene_id": None, "content": "", "asset": uploaded_audio.json()["asset"]
+            "scene_id": None, "content": "", "asset": uploaded_audio.json()["asset"],
+            "volume": 0.7, "fade_in": 0.2, "fade_out": 0.2
         }]
         for track in tracks[2:]:
             track["clips"] = []
