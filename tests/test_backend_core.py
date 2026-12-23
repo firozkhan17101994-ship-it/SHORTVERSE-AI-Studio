@@ -45,6 +45,7 @@ if __name__ == "__main__":
 
 
 import json
+import re
 import tempfile
 import zipfile
 import io
@@ -370,8 +371,15 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertIn("video", stream_types)
         self.assertIn("audio", stream_types)
         self.assertGreater(float(info["format"]["duration"]), 1.8)
-        audio_stream = next(stream for stream in info["streams"] if stream["codec_type"] == "audio")
-        self.assertGreaterEqual(float(audio_stream.get("start_time", 0)), 0.35)
+        silence_check = subprocess.run([
+            ffmpeg, "-i", str(output), "-af", "silencedetect=noise=-35dB:d=0.1",
+            "-f", "null", "-"
+        ], capture_output=True, text=True, timeout=30)
+        self.assertEqual(silence_check.returncode, 0, silence_check.stderr)
+        match = re.search(r"silence_end:\\s*([0-9.]+)", silence_check.stderr)
+        self.assertIsNotNone(match, silence_check.stderr)
+        self.assertGreaterEqual(float(match.group(1)), 0.35)
+        self.assertLessEqual(float(match.group(1)), 0.7)
 
     def test_multitrack_render_rejects_invalid_final_mp4_and_removes_it(self):
         scene_image = self.out / self.job_id / "scene_1.png"
