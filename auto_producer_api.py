@@ -283,6 +283,53 @@ def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
             "clip_count": sum(len(track["clips"]) for track in tracks)}
 
 
+@app.get("/api/projects/{job_id}/timeline/render-plan")
+def get_timeline_render_plan(job_id: str):
+    _, data = load_project(job_id)
+    tracks = data.get("timeline_tracks")
+    if not isinstance(tracks, list):
+        tracks = default_timeline_tracks(data)
+    planned_tracks = []
+    timeline_end = 0.0
+    for track in tracks:
+        if track.get("muted") or not track.get("visible", True):
+            continue
+        planned_clips = []
+        for clip in track.get("clips", []):
+            start = max(0.0, float(clip.get("start", 0)))
+            duration = float(clip.get("duration", 0))
+            if duration <= 0:
+                continue
+            source_in = max(0.0, float(clip.get("source_in", 0)))
+            source_out = clip.get("source_out")
+            if source_out is not None:
+                source_out = float(source_out)
+                duration = min(duration, max(0.0, source_out - source_in))
+            if duration <= 0:
+                continue
+            end = start + duration
+            timeline_end = max(timeline_end, end)
+            planned_clips.append({
+                "clip_id": clip["clip_id"], "kind": clip["kind"],
+                "start": round(start, 3), "end": round(end, 3),
+                "duration": round(duration, 3),
+                "source_in": round(source_in, 3),
+                "source_out": round(source_in + duration, 3),
+                "scene_id": clip.get("scene_id"),
+                "content": clip.get("content", ""), "asset": clip.get("asset", ""),
+            })
+        planned_clips.sort(key=lambda item: (item["start"], item["clip_id"]))
+        planned_tracks.append({
+            "track_id": track["track_id"], "track_type": track["track_type"],
+            "name": track["name"], "clips": planned_clips,
+        })
+    return {"job_id": job_id, "tracks": planned_tracks,
+            "track_count": len(planned_tracks),
+            "clip_count": sum(len(track["clips"]) for track in planned_tracks),
+            "duration": round(timeline_end, 3),
+            "render_engine": "timeline_plan_only"}
+
+
 @app.post("/api/projects/{job_id}/reference-images")
 async def upload_character_reference(job_id: str, reference: UploadFile = File(...)):
     folder, data = load_project(job_id)
