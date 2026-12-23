@@ -1,4 +1,4 @@
-import os, uuid, re, subprocess, shutil, time, json, zipfile
+import os, uuid, re, subprocess, shutil, time, json, zipfile, struct
 from pathlib import Path
 from urllib.parse import quote
 import requests
@@ -398,6 +398,41 @@ def get_scene_audio(job_id: str, scene_id: int):
     if allowed_dir not in audio_path.parents or not audio_path.is_file():
         raise HTTPException(404, "Recorded scene audio file not found.")
     return FileResponse(audio_path, media_type="application/octet-stream", filename=audio_path.name)
+
+
+@app.get("/api/projects/{job_id}/scenes/{scene_id}/audio/waveform")
+def get_scene_audio_waveform(job_id: str, scene_id: int, points: int = 128):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None or not scene.get("audio_file"):
+        raise HTTPException(404, "No recorded audio is saved for this scene.")
+    audio_path = (folder / scene["audio_file"]).resolve()
+    allowed_dir = (folder / "scene_audio").resolve()
+    if allowed_dir not in audio_path.parents or not audio_path.is_file():
+        raise HTTPException(404, "Recorded scene audio file not found.")
+    if not shutil.which("ffmpeg"):
+        raise HTTPException(503, "FFmpeg is required to decode the audio waveform.")
+    points = max(16, min(int(points), 512))
+    command = ["ffmpeg", "-v", "error", "-i", str(audio_path), "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]
+    try:
+        decoded = subprocess.run(command, capture_output=True, timeout=45)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "Audio waveform decoding timed out.")
+    if decoded.returncode or not decoded.stdout:
+        raise HTTPException(422, "Audio file could not be decoded for waveform preview.")
+    sample_count = len(decoded.stdout) // 2
+    if sample_count < 1:
+        raise HTTPException(422, "Audio file contains no readable samples.")
+    samples = struct.unpack("<" + "h" * sample_count, decoded.stdout[:sample_count * 2])
+    peaks = []
+    for index in range(points):
+        start = index * sample_count // points
+        end = max(start + 1, (index + 1) * sample_count // points)
+        segment = samples[start:min(end, sample_count)]
+        peak = max((abs(value) for value in segment), default=0)
+        peaks.append(round(peak / 32768.0, 4))
+    return {"scene_id": scene_id, "sample_rate": 8000, "duration": round(sample_count / 8000, 3),
+            "points": peaks, "peak": max(peaks, default=0.0)}
 
 
 @app.delete("/api/projects/{job_id}/scenes/{scene_id}/audio")
