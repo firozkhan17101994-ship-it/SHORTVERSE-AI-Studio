@@ -1,4 +1,4 @@
-import os, uuid, re, subprocess, shutil, time, json
+import os, uuid, re, subprocess, shutil, time, json, zipfile
 from pathlib import Path
 from urllib.parse import quote
 import requests
@@ -485,6 +485,18 @@ def delete_project(job_id: str):
     folder, data = load_project(job_id)
     shutil.rmtree(folder)
     return {"status": "deleted", "job_id": job_id}
+
+
+@app.get("/api/projects/{job_id}/export-archive")
+def export_project_archive(job_id: str):
+    folder, data = load_project(job_id)
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", data.get("project_name", "SHORTVERSE-project")).strip("-") or "SHORTVERSE-project"
+    target = folder / "project_backup.zip"
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for item in folder.rglob("*"):
+            if item.is_file() and item != target:
+                archive.write(item, item.relative_to(folder))
+    return FileResponse(target, media_type="application/zip", filename=f"{safe_name}-backup.zip")
 
 
 @app.get("/api/projects/{job_id}/export")
