@@ -386,6 +386,11 @@ def render_multitrack_timeline(job_id: str):
         raise HTTPException(400, "Add at least one visible timeline clip before rendering.")
     width, height = ((720, 1280) if data.get("aspect_ratio") == "9:16" else (1280, 720))
     duration = min(float(plan["duration"]), 3600.0)
+    if plan["clip_count"] > 200:
+        raise HTTPException(400, "A multitrack render is limited to 200 clips per project.")
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise HTTPException(503, "FFprobe is required to validate timeline media before rendering.")
     command = ["ffmpeg", "-y", "-f", "lavfi", "-i",
                f"color=c=black:s={width}x{height}:r=25:d={duration}"]
     video_filters = ["[0:v]format=yuv420p[base0]"]
@@ -415,6 +420,10 @@ def render_multitrack_timeline(job_id: str):
                 if kind == "image" or source.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                     command += ["-loop", "1", "-t", str(clip["duration"]), "-i", str(source)]
                 else:
+                    probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(source)], capture_output=True, text=True, timeout=30)
+                    stream_types = set(probe.stdout.splitlines()) if probe.returncode == 0 else set()
+                    if "video" not in stream_types:
+                        raise HTTPException(400, f"Video clip {clip['clip_id']} has no video stream.")
                     command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
                 label = f"v{overlay_index}"
                 next_label = f"base{overlay_index + 1}"
@@ -438,6 +447,10 @@ def render_multitrack_timeline(job_id: str):
                 source = (folder / "timeline_assets" / filename).resolve()
                 if (folder / "timeline_assets").resolve() not in source.parents or not source.is_file():
                     raise HTTPException(404, f"Audio for clip {clip['clip_id']} is missing.")
+                probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(source)], capture_output=True, text=True, timeout=30)
+                stream_types = set(probe.stdout.splitlines()) if probe.returncode == 0 else set()
+                if "audio" not in stream_types:
+                    raise HTTPException(400, f"Audio clip {clip['clip_id']} has no audio stream.")
                 command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
                 label = f"a{len(audio_labels)}"
                 delay = int(round(clip["start"] * 1000))
