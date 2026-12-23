@@ -224,6 +224,11 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
     def test_multitrack_render_rejects_empty_timeline(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        for track in tracks:
+            track["clips"] = []
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200)
         with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
         self.assertEqual(response.status_code, 400)
