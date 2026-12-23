@@ -1,4 +1,5 @@
 import unittest
+import subprocess
 from types import SimpleNamespace
 
 from auto_producer_api import ProduceRequest, get_character_anchor, split_script, visual_prompt
@@ -267,6 +268,61 @@ class ProjectLifecycleTests(unittest.TestCase):
         download = self.client.get(response.json()["download_url"])
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
+
+    def test_real_ffmpeg_multitrack_video_and_audio_export(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real media integration test.")
+        video_source = self.out / "fixture.mp4"
+        audio_source = self.out / "fixture.wav"
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_source)
+        ], check=True, capture_output=True, timeout=60)
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-c:a", "pcm_s16le", str(audio_source)
+        ], check=True, capture_output=True, timeout=60)
+        uploaded_video = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("fixture.mp4", video_source.read_bytes(), "video/mp4")},
+        )
+        uploaded_audio = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("fixture.wav", audio_source.read_bytes(), "audio/wav")},
+        )
+        self.assertEqual(uploaded_video.status_code, 200, uploaded_video.text)
+        self.assertEqual(uploaded_audio.status_code, 200, uploaded_audio.text)
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "real-video", "kind": "video", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": uploaded_video.json()["asset"]
+        }]
+        tracks[1]["clips"] = [{
+            "clip_id": "real-audio", "kind": "audio", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": uploaded_audio.json()["asset"]
+        }]
+        for track in tracks[2:]:
+            track["clips"] = []
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        download = self.client.get(rendered.json()["download_url"])
+        self.assertEqual(download.status_code, 200)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        probe = subprocess.run([
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+            "-of", "json", str(output)
+        ], capture_output=True, text=True, check=True, timeout=30)
+        info = json.loads(probe.stdout)
+        stream_types = {stream["codec_type"] for stream in info["streams"]}
+        self.assertIn("video", stream_types)
+        self.assertIn("audio", stream_types)
+        self.assertGreater(float(info["format"]["duration"]), 1.5)
 
     def test_multitrack_render_rejects_invalid_final_mp4_and_removes_it(self):
         scene_image = self.out / self.job_id / "scene_1.png"
