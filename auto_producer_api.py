@@ -276,8 +276,11 @@ async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = Fil
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":filename,"message":"Recorded scene audio saved. It will replace TTS narration for this scene during render."}
 
+class RenderSettings(BaseModel):
+    quality: str = Field(default="720p", pattern="^(720p|1080p)$")
+
 @app.post("/api/render/{job_id}")
-def render_storyboard(job_id: str):
+def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
     # This stage currently exports the approved storyboard as a narrated motion draft.
     folder, data = load_project(job_id)
     if not shutil.which("ffmpeg"):
@@ -306,7 +309,10 @@ def render_storyboard(job_id: str):
     audio_result = subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(audio)],capture_output=True,text=True)
     if audio_result.returncode:
         raise HTTPException(500,"Scene audio assembly failed: "+audio_result.stderr[-400:])
-    width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
+    if settings.quality == "1080p":
+        width, height = (1080,1920) if data["aspect_ratio"] == "9:16" else (1920,1080)
+    else:
+        width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
     clips=[]
     for i, scene_data in enumerate(data["scenes"], 1):
         scene_id = int(scene_data["id"])
