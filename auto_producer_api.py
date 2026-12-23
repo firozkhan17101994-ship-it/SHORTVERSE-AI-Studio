@@ -118,7 +118,8 @@ def create_storyboard(req: StoryboardRequest):
 @app.get("/api/storyboard/{job_id}/image/{scene_id}")
 def storyboard_image(job_id: str, scene_id: int):
     folder, data = load_project(job_id)
-    if scene_id < 1 or scene_id > len(data["scenes"]):
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
         raise HTTPException(404, "Scene not found.")
     image = folder / f"scene_{scene_id}.png"
     if not image.exists():
@@ -128,7 +129,8 @@ def storyboard_image(job_id: str, scene_id: int):
 @app.patch("/api/storyboard/{job_id}/scenes/{scene_id}")
 def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
     folder, data = load_project(job_id)
-    if scene_id < 1 or scene_id > len(data["scenes"]):
+    scene_index = next((i for i, s in enumerate(data["scenes"]) if int(s.get("id", 0)) == scene_id), None)
+    if scene_index is None:
         raise HTTPException(404, "Scene not found.")
     width, height = (768, 1365) if data["aspect_ratio"] == "9:16" else (1365, 768)
     image_name = f"scene_{scene_id}.png"
@@ -136,10 +138,44 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
         make_ai_image(edit.visual_prompt, folder / image_name, width, height)
     except Exception as exc:
         raise HTTPException(502, f"Scene regeneration failed: {exc}")
-    data["scenes"][scene_id-1]["visual_prompt"] = edit.visual_prompt
-    data["scenes"][scene_id-1]["status"] = "edited"
+    data["scenes"][scene_index]["visual_prompt"] = edit.visual_prompt
+    data["scenes"][scene_index]["status"] = "edited"
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"status":"updated","scene":data["scenes"][scene_id-1]}
+    return {"status":"updated","scene":data["scenes"][scene_index]}
+
+@app.get("/api/projects")
+def list_projects():
+    projects = []
+    for folder in OUT.iterdir():
+        path = folder / "storyboard.json"
+        if folder.is_dir() and path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                projects.append({"job_id":folder.name,"language":data.get("language","Hindi"),
+                    "aspect_ratio":data.get("aspect_ratio","9:16"),"scene_count":len(data.get("scenes",[])),
+                    "script_preview":data.get("script","")[:160],"status":data.get("status","saved")})
+            except Exception:
+                continue
+    projects.sort(key=lambda item: (OUT / item["job_id"] / "storyboard.json").stat().st_mtime, reverse=True)
+    return {"projects":projects[:50]}
+
+@app.get("/api/projects/{job_id}")
+def get_project(job_id: str):
+    folder, data = load_project(job_id)
+    return data
+
+class SceneOrderUpdate(BaseModel):
+    order: list[int]
+
+@app.patch("/api/projects/{job_id}/scene-order")
+def reorder_scenes(job_id: str, update: SceneOrderUpdate):
+    folder, data = load_project(job_id)
+    current = {int(scene["id"]): scene for scene in data["scenes"]}
+    if len(update.order) != len(current) or set(update.order) != set(current):
+        raise HTTPException(400, "Order must contain every scene ID exactly once.")
+    data["scenes"] = [current[scene_id] for scene_id in update.order]
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"saved","order":update.order}
 
 @app.patch("/api/projects/{job_id}/timeline")
 def update_timeline(job_id: str, update: TimelineUpdate):
@@ -219,10 +255,11 @@ def render_storyboard(job_id: str):
         raise HTTPException(502, f"Voice generation failed: {exc}")
     width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
     clips=[]
-    for i in range(1, len(scenes)+1):
-        image = folder / f"scene_{i}.png"
+    for i, scene_data in enumerate(data["scenes"], 1):
+        scene_id = int(scene_data["id"])
+        image = folder / f"scene_{scene_id}.png"
         clip = folder / f"clip_{i}.mp4"
-        duration = float(scenes[i-1] and data["scenes"][i-1].get("duration", 5))
+        duration = float(scene_data.get("duration", 5))
         frames = max(25, int(duration * 25))
         zoom = f"zoompan=z='min(zoom+0.0008,1.08)':d={frames}:s={width}x{height}:fps=25"
         p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",zoom,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
