@@ -270,6 +270,9 @@ def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
     track_ids = [track["track_id"] for track in tracks]
     if len(track_ids) != len(set(track_ids)):
         raise HTTPException(400, "Track IDs must be unique.")
+    all_clip_ids = [clip["clip_id"] for track in tracks for clip in track["clips"]]
+    if len(all_clip_ids) != len(set(all_clip_ids)):
+        raise HTTPException(400, "Clip IDs must be unique across the entire timeline.")
     for track in tracks:
         clip_ids = [clip["clip_id"] for clip in track["clips"]]
         if len(clip_ids) != len(set(clip_ids)):
