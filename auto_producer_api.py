@@ -358,7 +358,7 @@ def download_subtitles(job_id: str):
         return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
     for index, scene in enumerate(data["scenes"], 1):
         duration = float(scene.get("duration", 5))
-        rows.append(f"{index}\n{stamp(elapsed)} --> {stamp(elapsed + duration)}\n{scene['story_text']}\n")
+        rows.append(f"{index}\n{stamp(elapsed)} --> {stamp(elapsed + duration)}\n{scene.get('subtitle_text', scene['story_text'])}\n")
         elapsed += duration
     target = folder / "subtitles.srt"
     target.write_text("\n".join(rows), encoding="utf-8-sig")
@@ -387,6 +387,7 @@ def update_scene_transition(job_id: str, scene_id: int, update: SceneTransitionU
 class SceneContentUpdate(BaseModel):
     story_text: str = Field(min_length=1, max_length=5000)
     speaker: str = Field(default="", max_length=120)
+    subtitle_text: str | None = Field(default=None, max_length=5000)
 
 @app.patch("/api/projects/{job_id}/scenes/{scene_id}/content")
 def update_scene_content(job_id: str, scene_id: int, update: SceneContentUpdate):
@@ -396,6 +397,8 @@ def update_scene_content(job_id: str, scene_id: int, update: SceneContentUpdate)
         raise HTTPException(404, "Scene not found.")
     scene["story_text"] = update.story_text.strip()
     scene["speaker"] = update.speaker.strip()
+    if update.subtitle_text is not None:
+        scene["subtitle_text"] = update.subtitle_text.strip()
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status": "saved", "scene": scene}
 
