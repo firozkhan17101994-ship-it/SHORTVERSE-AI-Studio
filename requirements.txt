@@ -4,3 +4,4 @@ python-multipart==0.0.20
 gTTS==2.5.4
 requests==2.32.3
 Pillow==11.1.0
+httpx==0.28.1
