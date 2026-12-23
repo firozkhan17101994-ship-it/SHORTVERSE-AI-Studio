@@ -287,6 +287,47 @@ def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
             "clip_count": sum(len(track["clips"]) for track in tracks)}
 
 
+@app.post("/api/projects/{job_id}/timeline/assets")
+async def upload_timeline_asset(job_id: str, asset: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    allowed = {
+        ".mp4": "video", ".mov": "video", ".webm": "video", ".mkv": "video",
+        ".mp3": "audio", ".wav": "audio", ".m4a": "audio", ".aac": "audio", ".ogg": "audio",
+        ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
+    }
+    suffix = Path(asset.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, "Unsupported timeline asset type.")
+    max_bytes = 100 * 1024 * 1024
+    payload = await asset.read(max_bytes + 1)
+    if not payload or len(payload) > max_bytes:
+        raise HTTPException(413, "Timeline asset must be between 1 byte and 100 MB.")
+    asset_dir = folder / "timeline_assets"
+    asset_dir.mkdir(exist_ok=True)
+    filename = f"asset_{uuid.uuid4().hex}{suffix}"
+    target = asset_dir / filename
+    target.write_bytes(payload)
+    record = {"filename": filename, "kind": allowed[suffix], "size": len(payload)}
+    data.setdefault("timeline_assets", []).append(record)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "uploaded", "asset": f"timeline_assets/{filename}",
+            "kind": allowed[suffix], "size": len(payload)}
+
+
+@app.get("/api/projects/{job_id}/timeline/assets/{filename}")
+def get_timeline_asset(job_id: str, filename: str):
+    folder, data = load_project(job_id)
+    if not re.fullmatch(r"asset_[a-f0-9]{32}\.(mp4|mov|webm|mkv|mp3|wav|m4a|aac|ogg|png|jpg|jpeg|webp)", filename):
+        raise HTTPException(400, "Invalid timeline asset filename.")
+    records = data.get("timeline_assets", [])
+    if not any(record.get("filename") == filename for record in records):
+        raise HTTPException(404, "Timeline asset not found in this project.")
+    target = (folder / "timeline_assets" / filename).resolve()
+    if (folder / "timeline_assets").resolve() not in target.parents or not target.is_file():
+        raise HTTPException(404, "Timeline asset file is missing.")
+    return FileResponse(target, filename=filename)
+
+
 @app.get("/api/projects/{job_id}/timeline/render-plan")
 def get_timeline_render_plan(job_id: str):
     _, data = load_project(job_id)
