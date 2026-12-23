@@ -288,6 +288,19 @@ async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = Fil
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":filename,"message":"Recorded scene audio saved. It will replace TTS narration for this scene during render."}
 
+@app.get("/api/projects/{job_id}/scenes/{scene_id}/audio")
+def get_scene_audio(job_id: str, scene_id: int):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None or not scene.get("audio_file"):
+        raise HTTPException(404, "No recorded audio is saved for this scene.")
+    audio_path = (folder / scene["audio_file"]).resolve()
+    allowed_dir = (folder / "scene_audio").resolve()
+    if allowed_dir not in audio_path.parents or not audio_path.is_file():
+        raise HTTPException(404, "Recorded scene audio file not found.")
+    return FileResponse(audio_path, media_type="application/octet-stream", filename=audio_path.name)
+
+
 @app.delete("/api/projects/{job_id}/scenes/{scene_id}/audio")
 def remove_scene_audio(job_id: str, scene_id: int):
     folder, data = load_project(job_id)
