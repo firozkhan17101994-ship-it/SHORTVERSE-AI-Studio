@@ -286,6 +286,52 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
 
+    def test_real_ffmpeg_hidden_video_track_is_excluded_from_export(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real media integration test.")
+        paths = []
+        for name, color in (("visible", "blue"), ("hidden", "red")):
+            path = self.out / (name + "-track.mp4")
+            subprocess.run([
+                ffmpeg, "-y", "-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=25:d=2",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)
+            ], check=True, capture_output=True, timeout=60)
+            paths.append(path)
+        uploads = []
+        for path in paths:
+            response = self.client.post(
+                f"/api/projects/{self.job_id}/timeline/assets",
+                files={"asset": (path.name, path.read_bytes(), "video/mp4")},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            uploads.append(response.json()["asset"])
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "visible-blue", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": uploads[0]
+        }]
+        tracks[3]["visible"] = False
+        tracks[3]["clips"] = [{
+            "clip_id": "hidden-red", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": uploads[1]
+        }]
+        for track in tracks[1:3]:
+            track["clips"] = []
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        pixel = subprocess.run([
+            ffmpeg, "-i", str(output), "-ss", "1", "-frames:v", "1",
+            "-vf", "scale=1:1,format=rgb24", "-f", "rawvideo", "-"
+        ], capture_output=True, timeout=30, check=True)
+        self.assertGreaterEqual(len(pixel.stdout), 3)
+        red, green, blue = pixel.stdout[:3]
+        self.assertGreater(blue, red + 40, f"Expected visible blue frame, got RGB {red},{green},{blue}")
+
     def test_real_ffmpeg_muted_audio_track_is_excluded_from_export(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
