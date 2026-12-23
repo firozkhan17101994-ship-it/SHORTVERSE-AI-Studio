@@ -211,6 +211,17 @@ class ProjectLifecycleTests(unittest.TestCase):
         download = self.client.get(f"/api/projects/{self.job_id}/timeline/assets/{filename}")
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake audio bytes")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[1]["clips"].append({
+            "clip_id": "uploaded-audio", "kind": "audio", "start": 1,
+            "duration": 3, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": payload["asset"]
+        })
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200)
+        plan = self.client.get(f"/api/projects/{self.job_id}/timeline/render-plan").json()
+        audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
+        self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
     def test_timeline_asset_upload_rejects_unsupported_extension(self):
         response = self.client.post(
