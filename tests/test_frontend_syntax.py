@@ -1,0 +1,59 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+
+FRONTEND = Path("mobile_app/android/app/src/main/assets/index.html")
+
+
+class InlineScriptExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_script = False
+        self.parts = []
+        self.scripts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "script":
+            self.in_script = True
+            self.parts = []
+
+    def handle_data(self, data):
+        if self.in_script:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "script" and self.in_script:
+            self.scripts.append("".join(self.parts))
+            self.in_script = False
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for frontend syntax validation")
+class FrontendSyntaxTests(unittest.TestCase):
+    def test_inline_javascript_parses(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        parser = InlineScriptExtractor()
+        parser.feed(html)
+        self.assertTrue(parser.scripts, "No inline script found in frontend HTML")
+        for index, script in enumerate(parser.scripts, start=1):
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+                handle.write(script)
+                handle.flush()
+                result = subprocess.run(
+                    ["node", "--check", handle.name],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+            self.assertEqual(
+                result.returncode,
+                0,
+                f"Inline script {index} has a JavaScript syntax error:\n{result.stderr}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
