@@ -137,6 +137,46 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertIn("2\n00:00:05,000 --> 00:00:11,000\nSecond scene", content)
         self.assertNotIn("\\\\n", content)
 
+    def test_multitrack_defaults_and_persisted_overlapping_clips(self):
+        response = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks")
+        self.assertEqual(response.status_code, 200)
+        tracks = response.json()["tracks"]
+        self.assertEqual([track["track_type"] for track in tracks], ["video", "audio", "text", "overlay"])
+        video = tracks[0]
+        video["clips"].append({
+            "clip_id": "broll-overlay", "kind": "video", "start": 2.0,
+            "duration": 4.0, "source_in": 0.0, "source_out": 4.0,
+            "scene_id": None, "content": "", "asset": "uploads/broll.mp4"
+        })
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks",
+            json={"tracks": tracks},
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["clip_count"], 5)
+        loaded = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()
+        self.assertEqual(loaded["tracks"][0]["clips"][-1]["start"], 2.0)
+
+    def test_multitrack_rejects_duplicate_ids_and_unknown_scenes(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"].append(dict(tracks[0]["clips"][0]))
+        duplicate = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks",
+            json={"tracks": tracks},
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        tracks[0]["clips"].pop()
+        tracks[0]["clips"].append({
+            "clip_id": "bad-scene", "kind": "image", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": 999, "content": "", "asset": ""
+        })
+        invalid_scene = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks",
+            json={"tracks": tracks},
+        )
+        self.assertEqual(invalid_scene.status_code, 400)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
