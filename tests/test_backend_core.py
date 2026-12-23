@@ -187,6 +187,33 @@ class ProjectLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_scene_audio_waveform_returns_bounded_peak_samples(self):
+        folder = self.out / self.job_id
+        audio_dir = folder / "scene_audio"
+        audio_dir.mkdir()
+        (audio_dir / "scene_1.wav").write_bytes(b"fake audio bytes")
+        data_path = folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data["scenes"][0]["audio_file"] = "scene_audio/scene_1.wav"
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        import struct
+        pcm = struct.pack("<" + "h" * 800, *([0] * 400 + [16384] * 400))
+        fake_result = type("Completed", (), {"returncode": 0, "stdout": pcm})()
+        with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"), patch.object(
+            auto_producer_api.subprocess, "run", return_value=fake_result
+        ):
+            response = self.client.get(f"/api/projects/{self.job_id}/scenes/1/audio/waveform?points=32")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload["points"]), 32)
+        self.assertEqual(payload["duration"], 0.1)
+        self.assertAlmostEqual(payload["peak"], 0.5, places=2)
+        self.assertTrue(all(0 <= value <= 1 for value in payload["points"]))
+
+    def test_scene_audio_waveform_rejects_missing_audio(self):
+        response = self.client.get(f"/api/projects/{self.job_id}/scenes/1/audio/waveform")
+        self.assertEqual(response.status_code, 404)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
