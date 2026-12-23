@@ -295,7 +295,8 @@ def render_storyboard(job_id: str):
             except Exception as exc:
                 raise HTTPException(502, f"Voice generation failed for scene {scene_data.get('id')}: {exc}")
         segment = folder / f"audio_segment_{i}.m4a"
-        audio_cmd = ["ffmpeg","-y","-i",str(source_audio),"-af",f"apad,atrim=0:{duration}","-t",str(duration),"-c:a","aac","-b:a","128k",str(segment)]
+        voice_volume = float(scene_data.get("voice_volume", 1.0))
+        audio_cmd = ["ffmpeg","-y","-i",str(source_audio),"-af",f"volume={voice_volume},apad,atrim=0:{duration}","-t",str(duration),"-c:a","aac","-b:a","128k",str(segment)]
         audio_result = subprocess.run(audio_cmd,capture_output=True,text=True)
         if audio_result.returncode:
             raise HTTPException(500,"Scene audio processing failed: "+audio_result.stderr[-400:])
@@ -461,3 +462,17 @@ def export_project(job_id: str):
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", data.get("project_name", "SHORTVERSE-project")).strip("-") or "SHORTVERSE-project"
     return FileResponse(target, media_type="application/json", filename=f"{safe_name}.json")
+
+
+class SceneVoiceSettings(BaseModel):
+    voice_volume: float = Field(default=1.0, ge=0, le=2)
+
+@app.patch("/api/projects/{job_id}/scenes/{scene_id}/voice-settings")
+def update_scene_voice_settings(job_id: str, scene_id: int, update: SceneVoiceSettings):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    scene["voice_volume"] = round(float(update.voice_volume), 2)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "voice_volume": scene["voice_volume"]}
