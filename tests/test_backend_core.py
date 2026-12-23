@@ -262,7 +262,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/"+name), \
              patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["status"], "rendered")
         download = self.client.get(response.json()["download_url"])
         self.assertEqual(download.status_code, 200)
