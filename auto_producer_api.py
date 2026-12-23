@@ -247,6 +247,18 @@ async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":target.name,"message":"Background music saved for this project."}
 
+@app.get("/api/projects/{job_id}/music")
+def get_background_music(job_id: str):
+    folder, data = load_project(job_id)
+    music_name = data.get("background_music")
+    if not music_name:
+        raise HTTPException(404, "No background music is saved for this project.")
+    music_path = (folder / music_name).resolve()
+    if music_path.parent != folder.resolve() or not music_path.is_file():
+        raise HTTPException(404, "Background music file not found.")
+    return FileResponse(music_path, media_type="application/octet-stream", filename=music_path.name)
+
+
 @app.delete("/api/projects/{job_id}/music")
 def remove_background_music(job_id: str):
     folder, data = load_project(job_id)
