@@ -381,3 +381,12 @@ def delete_project(job_id: str):
     folder, data = load_project(job_id)
     shutil.rmtree(folder)
     return {"status": "deleted", "job_id": job_id}
+
+
+@app.get("/api/projects/{job_id}/export")
+def export_project(job_id: str):
+    folder, data = load_project(job_id)
+    target = folder / "project_backup.json"
+    target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", data.get("project_name", "SHORTVERSE-project")).strip("-") or "SHORTVERSE-project"
+    return FileResponse(target, media_type="application/json", filename=f"{safe_name}.json")
