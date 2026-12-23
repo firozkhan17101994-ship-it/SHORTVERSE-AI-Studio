@@ -75,6 +75,8 @@ def make_ai_image(prompt, target, width, height):
         raise RuntimeError("Generated image file was unexpectedly small.")
 
 def load_project(job_id):
+    if not re.fullmatch(r"[a-f0-9]{32}", str(job_id)):
+        raise HTTPException(400, "Invalid project ID.")
     folder = OUT / job_id
     path = folder / "storyboard.json"
     if not path.exists():
@@ -102,6 +104,8 @@ def create_storyboard(req: StoryboardRequest):
     if not scenes:
         raise HTTPException(400, "Script could not be split into scenes.")
     job_id = uuid.uuid4().hex
+    if not re.fullmatch(r"[a-f0-9]{32}", str(job_id)):
+        raise HTTPException(400, "Invalid project ID.")
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=True)
     anchor = get_character_anchor(req.script, req.character_description)
@@ -296,7 +300,7 @@ def render_storyboard(job_id: str):
         if audio_result.returncode:
             raise HTTPException(500,"Scene audio processing failed: "+audio_result.stderr[-400:])
         audio_parts.append(segment)
-    audio_list.write_text("".join(f"file '{p.as_posix()}'\\n" for p in audio_parts))
+    audio_list.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts), encoding="utf-8")
     audio = folder / "voice_timeline.m4a"
     audio_result = subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(audio)],capture_output=True,text=True)
     if audio_result.returncode:
