@@ -226,6 +226,22 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_timeline_rejects_duplicate_clip_ids_across_tracks(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "duplicate-clip", "kind": "image", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": 1, "content": "", "asset": "scene_1.png"
+        }]
+        tracks[1]["clips"] = [{
+            "clip_id": "duplicate-clip", "kind": "audio", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": ""
+        }]
+        for track in tracks[2:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("unique across the entire timeline", response.json()["detail"])
+
     def test_multitrack_render_rejects_empty_timeline(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         for track in tracks:
