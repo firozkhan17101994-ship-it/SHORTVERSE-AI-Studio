@@ -240,19 +240,57 @@ async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":target.name,"message":"Background music saved for this project."}
 
+@app.post("/api/projects/{job_id}/scenes/{scene_id}/audio")
+async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    allowed = {".mp3", ".wav", ".m4a", ".aac", ".ogg"}
+    suffix = Path(audio.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, "Upload MP3, WAV, M4A, AAC, or OGG audio.")
+    payload = await audio.read()
+    if not payload or len(payload) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Scene audio must be between 1 byte and 15 MB.")
+    audio_dir = folder / "scene_audio"
+    audio_dir.mkdir(exist_ok=True)
+    filename = f"scene_{scene_id}{suffix}"
+    target = audio_dir / filename
+    target.write_bytes(payload)
+    scene["audio_file"] = f"scene_audio/{filename}"
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"uploaded","filename":filename,"message":"Recorded scene audio saved. It will replace TTS narration for this scene during render."}
+
 @app.post("/api/render/{job_id}")
 def render_storyboard(job_id: str):
     # This stage currently exports the approved storyboard as a narrated motion draft.
     folder, data = load_project(job_id)
     if not shutil.which("ffmpeg"):
         raise HTTPException(503, "FFmpeg is not installed on this host.")
-    scenes = [s["story_text"] for s in data["scenes"]]
     lang = {"Hindi":"hi","Urdu":"ur","English":"en"}.get(data.get("language"), "hi")
-    audio = folder / "voice.mp3"
-    try:
-        gTTS(text=" ".join(scenes), lang=lang).save(str(audio))
-    except Exception as exc:
-        raise HTTPException(502, f"Voice generation failed: {exc}")
+    audio_parts = []
+    audio_list = folder / "audio_concat.txt"
+    for i, scene_data in enumerate(data["scenes"], 1):
+        duration = float(scene_data.get("duration", 5))
+        source_name = scene_data.get("audio_file")
+        source_audio = folder / source_name if source_name else folder / f"tts_scene_{i}.mp3"
+        if not source_name:
+            try:
+                gTTS(text=scene_data["story_text"], lang=lang).save(str(source_audio))
+            except Exception as exc:
+                raise HTTPException(502, f"Voice generation failed for scene {scene_data.get('id')}: {exc}")
+        segment = folder / f"audio_segment_{i}.m4a"
+        audio_cmd = ["ffmpeg","-y","-i",str(source_audio),"-af",f"apad,atrim=0:{duration}","-t",str(duration),"-c:a","aac","-b:a","128k",str(segment)]
+        audio_result = subprocess.run(audio_cmd,capture_output=True,text=True)
+        if audio_result.returncode:
+            raise HTTPException(500,"Scene audio processing failed: "+audio_result.stderr[-400:])
+        audio_parts.append(segment)
+    audio_list.write_text("".join(f"file '{p.as_posix()}'\\n" for p in audio_parts))
+    audio = folder / "voice_timeline.m4a"
+    audio_result = subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(audio)],capture_output=True,text=True)
+    if audio_result.returncode:
+        raise HTTPException(500,"Scene audio assembly failed: "+audio_result.stderr[-400:])
     width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
     clips=[]
     for i, scene_data in enumerate(data["scenes"], 1):
