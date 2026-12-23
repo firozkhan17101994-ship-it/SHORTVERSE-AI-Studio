@@ -5,6 +5,7 @@ import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi import UploadFile, File
 from pydantic import BaseModel, Field
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
@@ -137,6 +138,22 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"updated","scene":data["scenes"][scene_id-1]}
 
+@app.post("/api/projects/{job_id}/music")
+async def upload_background_music(job_id: str, music: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    allowed = {".mp3", ".wav", ".m4a", ".aac", ".ogg"}
+    suffix = Path(music.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, or OGG audio file.")
+    payload = await music.read()
+    if not payload or len(payload) > 20 * 1024 * 1024:
+        raise HTTPException(413, "Audio file must be between 1 byte and 20 MB.")
+    target = folder / ("background_music" + suffix)
+    target.write_bytes(payload)
+    data["background_music"] = target.name
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"uploaded","filename":target.name,"message":"Background music saved for this project."}
+
 @app.post("/api/render/{job_id}")
 def render_storyboard(job_id: str):
     # This stage currently exports the approved storyboard as a narrated motion draft.
@@ -163,7 +180,15 @@ def render_storyboard(job_id: str):
     concat=folder/"concat.txt"
     concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips))
     video=folder/"shortverse.mp4"
-    p=subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)],capture_output=True,text=True)
+    music_name = data.get("background_music")
+    music_path = folder / music_name if music_name else None
+    if music_path and music_path.exists():
+        command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-stream_loop","-1","-i",str(music_path),
+                   "-filter_complex","[1:a]volume=1.0[voice];[2:a]volume=0.18[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                   "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
+    else:
+        command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
+    p=subprocess.run(command,capture_output=True,text=True)
     if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-500:])
     return {"job_id":job_id,"status":"completed","visual_mode":"approved_storyboard_still_images_with_motion","download_url":f"/download/{job_id}"}
 
