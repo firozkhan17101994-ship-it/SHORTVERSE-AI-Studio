@@ -1,57 +1,31 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHORTVERSE AI Studio</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101522"><title>SHORTVERSE AI Studio</title>
 <style>
-*{box-sizing:border-box}body{font:16px Arial,sans-serif;background:#101522;color:#fff;padding:20px;margin:0}h2{font-size:28px}p{line-height:1.45}textarea,input,select,button{width:100%;padding:15px;margin:9px 0;border-radius:12px;border:0;font:16px Arial}textarea,input,select{background:#f5f5f5;color:#111}button{background:#6d5dfc;color:white;font-weight:bold;min-height:54px}button:active{opacity:.8}#status{white-space:pre-wrap;color:#d8d9ff;margin-top:14px}a{color:#9e91ff;font-weight:bold}
+*{box-sizing:border-box}body{font:15px Arial,sans-serif;background:#0b1020;color:#f7f7ff;padding:16px;margin:0}h1{font-size:25px;margin:8px 0}h2{font-size:18px}.sub{color:#aeb7d0;line-height:1.45}.panel{background:#151d32;border:1px solid #2b3654;border-radius:16px;padding:14px;margin:13px 0}textarea,input,select,button{width:100%;padding:13px;margin:7px 0;border-radius:11px;border:1px solid #35405e;font:15px Arial}textarea,input,select{background:#f4f5fa;color:#101522}button{background:#725cff;color:white;border:0;font-weight:bold;min-height:48px}button.secondary{background:#263653}button:disabled{opacity:.5}#status{white-space:pre-wrap;color:#d9d6ff;line-height:1.45}.scene{background:#11182a;border:1px solid #303c5c;border-radius:13px;padding:10px;margin:12px 0}.scene img{width:100%;border-radius:9px;display:block;aspect-ratio:9/16;object-fit:cover;background:#202a40}.scene textarea{min-height:115px}.tag{font-size:12px;color:#a9b7d8}.row{display:flex;gap:8px}.row>*{flex:1}a{color:#b8aaff;font-weight:bold}#download{display:block;padding:12px}
 </style></head><body>
-<h2>SHORTVERSE AI Studio</h2><p>Apni story paste karo. SHORTVERSE scenes, voice aur cinematic visuals banane ke liye tayyar hai.</p><div id="health" style="padding:12px;border:1px solid #343c55;border-radius:12px;background:#171f31;margin:12px 0">Backend status check nahi hua.</div>
-<textarea id="script" rows="9" placeholder="Paste your story/script here..."></textarea>
-<select id="language"><option value="Hindi">Hindi</option><option value="Urdu">Urdu</option><option value="English">English</option></select>
-<select id="aspectRatio"><option value="9:16" selected>Portrait 9:16 (Shorts/Reels)</option><option value="16:9">Landscape 16:9 (YouTube)</option></select>
+<h1>SHORTVERSE <span style="color:#9a8cff">AI Studio</span></h1><p class="sub">Story → Scene breakdown → Visual storyboard → Edit scenes → Render video</p>
+<div id="health" class="panel">Backend status check nahi hua.</div>
+<div class="panel"><h2>01 · Story input</h2>
+<textarea id="script" rows="8" placeholder="Apni complete story yahan paste karo..."></textarea>
+<select id="language"><option>Hindi</option><option>Urdu</option><option>English</option></select>
+<select id="aspectRatio"><option value="9:16">Portrait 9:16 · Shorts/Reels</option><option value="16:9">Landscape 16:9 · YouTube</option></select>
 <select id="scenes"><option value="4">4 scenes</option><option value="5">5 scenes</option><option value="6">6 scenes</option><option value="7">7 scenes</option><option value="8" selected>8 scenes</option></select>
 <input id="backend" type="url" placeholder="Backend HTTPS URL" autocomplete="url">
-<button id="saveBackend" type="button">Save backend</button><button id="checkBackend" type="button" style="background:#273653">Check backend & AI images</button>
-<button id="generate" type="button">Generate Complete Short</button>
-<p id="status" role="status">Enter your backend URL, then tap Save backend.</p><a id="download" hidden>Download MP4</a>
+<div class="row"><button id="saveBackend" class="secondary">Save backend</button><button id="checkBackend" class="secondary">Check backend</button></div>
+<button id="create">Generate storyboard</button>
+</div>
+<div class="panel"><h2>02 · Storyboard editor</h2><p class="sub">Har scene ka visual prompt edit karke us scene ko dobara generate kar sakte ho.</p><div id="scenesArea" class="sub">Pehle storyboard generate karo.</div><button id="render" disabled>Approve storyboard & render video</button><a id="download" hidden>Download MP4</a></div>
+<p id="status" role="status">Backend URL save karo, story paste karo aur storyboard generate karo.</p>
 <script>
 (function(){
- const byId=id=>document.getElementById(id);
- const backendInput=byId('backend'), statusEl=byId('status'), downloadEl=byId('download'), healthEl=byId('health');
- try { const saved=window.localStorage.getItem('shortverse_backend'); if(saved) backendInput.value=saved; } catch(e) {}
- window.saveBackend=function(){
-   const url=backendInput.value.trim().replace(/\/$/,'');
-   if(!url.toLowerCase().startsWith('https://')){statusEl.textContent='Please enter a valid HTTPS backend URL.';return;}
-   try {window.localStorage.setItem('shortverse_backend',url);statusEl.textContent='Backend URL saved successfully: '+url;}
-   catch(e){statusEl.textContent='Could not save URL on this device. Please check app storage permission.';}
- };
- window.checkBackend=async function(){
-   const base=backendInput.value.trim().replace(/\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
-   if(!base){healthEl.textContent='Pehle backend URL save karo.';return;}
-   healthEl.textContent='Backend check ho raha hai...';
-   try{
-     const response=await fetch(base+'/health');
-     if(!response.ok) throw new Error('HTTP '+response.status);
-     const data=await response.json();
-     healthEl.textContent=data.ai_images_configured
-       ? 'Backend online ✓ | AI image generation configured ✓ | Model: '+(data.image_model||'configured')
-       : 'Backend online ✓ | AI images abhi configured nahi hain. Render mein POLLINATIONS_API_KEY add karni hogi.';
-   }catch(error){healthEl.textContent='Backend check failed: '+error.message;}
- };
- window.generateShort=async function(){
-   const base=backendInput.value.trim().replace(/\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
-   const script=byId('script').value.trim();
-   if(!base){statusEl.textContent='Enter backend HTTPS URL and tap Save backend first.';return;}
-   if(script.length<20){statusEl.textContent='Please paste a script of at least 20 characters.';return;}
-   statusEl.textContent='Generating your short. Please wait...';downloadEl.hidden=true;
-   try{
-     const response=await fetch(base+'/api/produce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script,language:byId('language').value,scene_count:Number(byId('scenes').value),aspect_ratio:byId('aspectRatio').value})});
-     if(!response.ok) throw new Error(await response.text());
-     const data=await response.json();
-     statusEl.textContent='Video generated successfully! Visual mode: '+(data.visual_mode||'unknown')+'.';
-     downloadEl.href=base+'/download/'+encodeURIComponent(data.job_id);downloadEl.hidden=false;
-   }catch(error){statusEl.textContent='Generation error: '+error.message;}
- };
- byId('saveBackend').addEventListener('click', function(){ window.saveBackend(); });
- byId('checkBackend').addEventListener('click', function(){ window.checkBackend(); });
- byId('generate').addEventListener('click', function(){ window.generateShort(); });
+const $=id=>document.getElementById(id);let projectId=null,project=null;
+try{const saved=localStorage.getItem('shortverse_backend');if(saved)$('backend').value=saved}catch(e){}
+function base(){return $('backend').value.trim().replace(/\\/$/,'')||(()=>{try{return localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})()}
+function say(s){$('status').textContent=s}
+$('saveBackend').onclick=()=>{const u=base();if(!u.startsWith('https://'))return say('Valid HTTPS backend URL enter karo.');try{localStorage.setItem('shortverse_backend',u);say('Backend URL saved.')}catch(e){say('Backend URL save nahi hua: '+e.message)}};
+$('checkBackend').onclick=async()=>{if(!base())return say('Pehle backend URL save karo.');try{const r=await fetch(base()+'/health');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();$('health').textContent='Backend online ✓ | AI images: '+(d.ai_images_configured?'Configured ('+d.image_model+')':'Not configured')+' | Storyboard API: '+(d.storyboard_api?'Available':'Unavailable')+' | AI video API: '+(d.ai_video_api?'Available':'Not connected')+' | Voice cloning: '+(d.voice_cloning_api?'Available':'Not connected');}catch(e){$('health').textContent='Backend check failed: '+e.message}};
+function renderScenes(){const area=$('scenesArea');area.innerHTML='';project.scenes.forEach(s=>{const card=document.createElement('div');card.className='scene';const label=document.createElement('div');label.className='tag';label.textContent='SCENE '+s.id+' · '+s.status;const img=document.createElement('img');img.src=base()+s.image_url+'?v='+Date.now();img.alt='Storyboard scene '+s.id;const story=document.createElement('p');story.className='sub';story.textContent=s.story_text;const prompt=document.createElement('textarea');prompt.value=s.visual_prompt;prompt.setAttribute('aria-label','Scene '+s.id+' visual prompt');const btn=document.createElement('button');btn.className='secondary';btn.textContent='Update visual / Regenerate scene';btn.onclick=async()=>{btn.disabled=true;btn.textContent='Regenerating...';try{const r=await fetch(base()+'/api/storyboard/'+projectId+'/scenes/'+s.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({visual_prompt:prompt.value})});if(!r.ok)throw Error(await r.text());s.visual_prompt=prompt.value;s.status='edited';img.src=base()+s.image_url+'?v='+Date.now();label.textContent='SCENE '+s.id+' · edited';say('Scene '+s.id+' updated.')}catch(e){say('Scene update failed: '+e.message)}finally{btn.disabled=false;btn.textContent='Update visual / Regenerate scene'}};card.append(label,img,story,prompt,btn);area.append(card)})}
+$('create').onclick=async()=>{if(!base())return say('Backend URL save karo.');const script=$('script').value.trim();if(script.length<20)return say('Story kam se kam 20 characters ki honi chahiye.');$('create').disabled=true;$('render').disabled=true;$('scenesArea').textContent='Storyboard images generate ho rahi hain. Thoda wait karo...';$('download').hidden=true;say('Story ko scenes mein todkar visual storyboard generate kar rahe hain...');try{const r=await fetch(base()+'/api/storyboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script,language:$('language').value,scene_count:Number($('scenes').value),aspect_ratio:$('aspectRatio').value})});if(!r.ok)throw Error(await r.text());project=await r.json();projectId=project.job_id;renderScenes();$('render').disabled=false;say('Storyboard ready. Har scene check/edit karo, phir Approve & render dabao.')}catch(e){$('scenesArea').textContent='Storyboard create nahi hua.';say('Storyboard error: '+e.message)}finally{$('create').disabled=false}};
+$('render').onclick=async()=>{if(!projectId)return;say('Approved storyboard se video render ho raha hai...');$('render').disabled=true;try{const r=await fetch(base()+'/api/render/'+projectId,{method:'POST'});if(!r.ok)throw Error(await r.text());const d=await r.json();$('download').href=base()+'/download/'+encodeURIComponent(d.job_id);$('download').hidden=false;say('Draft video ready. Note: current render still images par camera motion aur standard TTS use karta hai; true AI video clips aur voice cloning abhi connect nahi hain.')}catch(e){say('Render failed: '+e.message)}finally{$('render').disabled=false}};
 })();
 </script></body></html>
