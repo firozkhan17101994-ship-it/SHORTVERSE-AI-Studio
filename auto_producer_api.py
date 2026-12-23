@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from gtts import gTTS
+from PIL import Image, ImageDraw, ImageFont
 
 app = FastAPI(title="SHORTVERSE AI Studio Backend", version="2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
@@ -126,10 +127,27 @@ def produce(req: ProduceRequest):
                 raise HTTPException(502, str(exc))
         else:
             # Explicit fallback until the owner adds a Pollinations key in Render environment.
-            vf = f"drawtext=fontfile='{font}':textfile='{textfile}':fontcolor=white:fontsize={42 if req.aspect_ratio == '9:16' else 48}:line_spacing=18:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.45:boxborderw=24"
-            cmd=["ffmpeg","-y","-f","lavfi","-i",f"color=c=0x151b2b:s={width}x{height}:d=5","-vf",vf,"-frames:v","1",str(image)]
-            p=subprocess.run(cmd,capture_output=True,text=True)
-            if p.returncode: raise HTTPException(500, "Scene rendering failed: "+p.stderr[-700:])
+            try:
+                canvas = Image.new("RGB", (width, height), (21, 27, 43))
+                draw = ImageDraw.Draw(canvas, "RGBA")
+                draw.rounded_rectangle((36, height * 0.22, width - 36, height * 0.78), radius=28, fill=(0, 0, 0, 150), outline=(255, 255, 255, 45), width=2)
+                layout = ImageFont.Layout.RAQM
+                pil_font = ImageFont.truetype(font, 42 if req.aspect_ratio == "9:16" else 48, layout_engine=layout)
+                # Pillow/RAQM performs proper Indic and Arabic shaping; FFmpeg drawtext often does not.
+                max_width = width - 112
+                wrapped, current = [], ""
+                for word in " ".join(lines).split():
+                    trial = (current + " " + word).strip()
+                    if current and draw.textlength(trial, font=pil_font, direction="ltr") > max_width:
+                        wrapped.append(current); current = word
+                    else:
+                        current = trial
+                if current: wrapped.append(current)
+                rendered = "\\n".join(wrapped)
+                draw.multiline_text((width // 2, height // 2), rendered, font=pil_font, fill=(255,255,255,255), anchor="mm", align="center", spacing=18, direction="ltr")
+                canvas.save(image, format="PNG")
+            except Exception as exc:
+                raise HTTPException(500, f"Unicode text rendering failed: {exc}")
         clip = job_dir / f"clip_{i}.mp4"
         frames = 25 * 5
         zoom = f"zoompan=z='min(zoom+0.0008,1.08)':d={frames}:s={width}x{height}:fps=25"
