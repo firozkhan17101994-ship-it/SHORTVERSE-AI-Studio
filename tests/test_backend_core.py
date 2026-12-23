@@ -376,7 +376,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             "-f", "null", "-"
         ], capture_output=True, text=True, timeout=30)
         self.assertEqual(silence_check.returncode, 0, silence_check.stderr)
-        match = re.search(r"silence_end:\\s*([0-9.]+)", silence_check.stderr)
+        match = re.search(r"silence_end:\s*([0-9.]+)", silence_check.stderr)
         self.assertIsNotNone(match, silence_check.stderr)
         self.assertGreaterEqual(float(match.group(1)), 0.35)
         self.assertLessEqual(float(match.group(1)), 0.7)
