@@ -1,14 +1,15 @@
-import os, uuid, re, subprocess, shutil, time
+import os, uuid, re, subprocess, shutil, time, json
 from pathlib import Path
 from urllib.parse import quote
 import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
 
-app = FastAPI(title="SHORTVERSE AI Studio Backend", version="2.0")
+app = FastAPI(title="SHORTVERSE AI Studio Backend", version="3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 OUT = Path(os.getenv("OUTPUT_DIR", "/tmp/shortverse"))
 OUT.mkdir(parents=True, exist_ok=True)
@@ -22,148 +23,155 @@ class ProduceRequest(BaseModel):
     scene_count: int = Field(default=6, ge=4, le=8)
     aspect_ratio: str = "9:16"
 
+class StoryboardRequest(ProduceRequest):
+    pass
+
+class SceneEdit(BaseModel):
+    visual_prompt: str = Field(min_length=5, max_length=4000)
+
 def split_script(script, count):
-    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
+    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\\s+|\\n+', script) if p.strip()]
     if len(parts) <= count:
         return parts
-    # Keep sentences in chronological order and distribute them evenly.
     groups = [[] for _ in range(count)]
     for i, part in enumerate(parts):
         groups[min(count - 1, i * count // len(parts))].append(part)
     return [" ".join(g) for g in groups if g]
 
-def visual_prompt(scene, index, total, ratio, character_anchor):
-    # Preserve the story's own events; do not invent named characters or dialogue.
-    clean = re.sub(r'["“”]', "", scene).strip()
-    framing = "vertical portrait 9:16 composition" if ratio == "9:16" else "wide cinematic 16:9 composition"
-    return (f"{STYLE}. {framing}. Scene {index} of {total}. "
-            f"Visualize this exact story moment: {clean}. "
-            f"Recurring character continuity: {character_anchor}. "
-            "Show a single coherent moment with believable human anatomy, expressive faces, "
-            "period-appropriate clothing and environment when implied by the story. "
-            "Do not render written words, captions, logos or collage panels.")
-
 def get_character_anchor(script):
-    # Lightweight continuity hint: names and recurring capitalized/Hindi name-like tokens.
-    tokens = re.findall(r'\b[A-Z][a-z]{2,}\b', script)
+    tokens = re.findall(r'\\b[A-Z][a-z]{2,}\\b', script)
     names = list(dict.fromkeys(tokens))[:5]
     if names:
-        return "Keep recurring story characters visually consistent across all scenes; character names mentioned: " + ", ".join(names)
-    return "Keep the same recurring people visually consistent across all scenes; infer appearance conservatively from the story and do not change clothing or age between adjacent scenes."
+        return "Keep recurring story characters visually consistent; names: " + ", ".join(names)
+    return "Keep recurring people visually consistent across scenes; do not change age, face, or clothing between adjacent scenes."
+
+def visual_prompt(scene, index, total, ratio, anchor):
+    framing = "vertical portrait 9:16 composition" if ratio == "9:16" else "wide cinematic 16:9 composition"
+    return (f"{STYLE}. {framing}. Scene {index} of {total}. "
+            f"Show this exact story moment: {scene}. Character continuity: {anchor}. "
+            "One coherent moment, believable anatomy, expressive faces, no written words or collage.")
 
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
-        return False
+        raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
     url = "https://gen.pollinations.ai/image/" + quote(prompt, safe="")
-    try:
-        response = requests.get(url, params={"model": IMAGE_MODEL, "width": width, "height": height}, headers={"Authorization": "Bearer " + POLLINATIONS_KEY}, timeout=(20, 180))
-        response.raise_for_status()
-        if not response.headers.get("content-type", "").startswith("image/"):
-            raise RuntimeError("Image provider did not return an image.")
-        target.write_bytes(response.content)
-        return target.stat().st_size > 5000
-    except Exception as exc:
-        raise RuntimeError(f"AI image generation failed: {exc}")
+    response = requests.get(url, params={"model": IMAGE_MODEL, "width": width, "height": height},
+        headers={"Authorization": "Bearer " + POLLINATIONS_KEY}, timeout=(20, 180))
+    response.raise_for_status()
+    if not response.headers.get("content-type", "").startswith("image/"):
+        raise RuntimeError("Image provider did not return an image.")
+    target.write_bytes(response.content)
+    if target.stat().st_size < 5000:
+        raise RuntimeError("Generated image file was unexpectedly small.")
+
+def load_project(job_id):
+    folder = OUT / job_id
+    path = folder / "storyboard.json"
+    if not path.exists():
+        raise HTTPException(404, "Storyboard project not found. Generate a storyboard first.")
+    return folder, json.loads(path.read_text(encoding="utf-8"))
 
 @app.get("/")
 def root():
-    return {"app":"SHORTVERSE AI Studio","status":"online","version":"2.0"}
+    return {"app":"SHORTVERSE AI Studio","status":"online","version":"3.0"}
 
 @app.get("/health")
 def health():
-    return {"status":"ok","ffmpeg":bool(shutil.which("ffmpeg")),"ai_images_configured":bool(POLLINATIONS_KEY),"image_model":IMAGE_MODEL if POLLINATIONS_KEY else None}
+    return {"status":"ok","ffmpeg":bool(shutil.which("ffmpeg")),
+            "ai_images_configured":bool(POLLINATIONS_KEY),"image_model":IMAGE_MODEL if POLLINATIONS_KEY else None,
+            "storyboard_api":True,"voice_cloning_api":False,"ai_video_api":False}
 
-@app.post("/api/produce")
-def produce(req: ProduceRequest):
-    if not shutil.which("ffmpeg"):
-        raise HTTPException(503, "FFmpeg is not installed on this host.")
+@app.post("/api/storyboard")
+def create_storyboard(req: StoryboardRequest):
     if req.aspect_ratio not in ("9:16", "16:9"):
         raise HTTPException(400, "aspect_ratio must be 9:16 or 16:9.")
-    width, height = (720, 1280) if req.aspect_ratio == "9:16" else (1280, 720)
-    font_candidates = {
-        "Hindi": ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"],
-        "Urdu": ["/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"],
-        "English": ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
-    }
-    font = next((p for p in font_candidates.get(req.language, []) if Path(p).exists()), None)
-    if not font:
-        font = next((p for p in ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"] if Path(p).exists()), None)
-    if not font:
-        raise HTTPException(503, "Required text fonts are not installed on this host.")
-    job_id = uuid.uuid4().hex
-    job_dir = OUT / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
+    if not POLLINATIONS_KEY:
+        raise HTTPException(503, "AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
+    width, height = (768, 1365) if req.aspect_ratio == "9:16" else (1365, 768)
     scenes = split_script(req.script, req.scene_count)
     if not scenes:
         raise HTTPException(400, "Script could not be split into scenes.")
-    lang = {"Hindi":"hi", "Urdu":"ur", "English":"en"}.get(req.language, "hi")
-    audio = job_dir / "voice.mp3"
+    job_id = uuid.uuid4().hex
+    folder = OUT / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    anchor = get_character_anchor(req.script)
+    result = {"job_id":job_id,"language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"scenes":[],"status":"storyboard_ready"}
+    try:
+        for i, scene in enumerate(scenes, 1):
+            prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
+            image_name = f"scene_{i}.png"
+            make_ai_image(prompt, folder / image_name, width, height)
+            result["scenes"].append({"id":i,"story_text":scene,"visual_prompt":prompt,"image_url":f"/api/storyboard/{job_id}/image/{i}","status":"ready"})
+        (folder / "storyboard.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        return result
+    except Exception as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(502, f"Storyboard generation failed: {exc}")
+
+@app.get("/api/storyboard/{job_id}/image/{scene_id}")
+def storyboard_image(job_id: str, scene_id: int):
+    folder, data = load_project(job_id)
+    if scene_id < 1 or scene_id > len(data["scenes"]):
+        raise HTTPException(404, "Scene not found.")
+    image = folder / f"scene_{scene_id}.png"
+    if not image.exists():
+        raise HTTPException(404, "Scene image not found.")
+    return FileResponse(image, media_type="image/png")
+
+@app.patch("/api/storyboard/{job_id}/scenes/{scene_id}")
+def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
+    folder, data = load_project(job_id)
+    if scene_id < 1 or scene_id > len(data["scenes"]):
+        raise HTTPException(404, "Scene not found.")
+    width, height = (768, 1365) if data["aspect_ratio"] == "9:16" else (1365, 768)
+    image_name = f"scene_{scene_id}.png"
+    try:
+        make_ai_image(edit.visual_prompt, folder / image_name, width, height)
+    except Exception as exc:
+        raise HTTPException(502, f"Scene regeneration failed: {exc}")
+    data["scenes"][scene_id-1]["visual_prompt"] = edit.visual_prompt
+    data["scenes"][scene_id-1]["status"] = "edited"
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"updated","scene":data["scenes"][scene_id-1]}
+
+@app.post("/api/render/{job_id}")
+def render_storyboard(job_id: str):
+    # This stage currently exports the approved storyboard as a narrated motion draft.
+    folder, data = load_project(job_id)
+    if not shutil.which("ffmpeg"):
+        raise HTTPException(503, "FFmpeg is not installed on this host.")
+    scenes = [s["story_text"] for s in data["scenes"]]
+    lang = {"Hindi":"hi","Urdu":"ur","English":"en"}.get(data.get("language"), "hi")
+    audio = folder / "voice.mp3"
     try:
         gTTS(text=" ".join(scenes), lang=lang).save(str(audio))
-    except Exception as e:
-        raise HTTPException(502, f"Voice generation failed: {e}")
+    except Exception as exc:
+        raise HTTPException(502, f"Voice generation failed: {exc}")
+    width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
     clips=[]
-    anchor = get_character_anchor(req.script)
-    ai_images = bool(POLLINATIONS_KEY)
-    for i, scene in enumerate(scenes, 1):
-        words = scene.split()
-        lines, line = [], ""
-        max_chars = 34 if req.aspect_ratio == "9:16" else 48
-        for word in words:
-            candidate = (line + " " + word).strip()
-            if len(candidate) > max_chars and line:
-                lines.append(line); line = word
-            else:
-                line = candidate
-        if line: lines.append(line)
-        textfile = job_dir / f"scene_{i}.txt"
-        textfile.write_text("\n".join(lines), encoding="utf-8")
-        image = job_dir / f"scene_{i}.png"
-        if ai_images:
-            prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
-            try:
-                make_ai_image(prompt, image, width, height)
-            except Exception as exc:
-                raise HTTPException(502, str(exc))
-        else:
-            # Explicit fallback until the owner adds a Pollinations key in Render environment.
-            try:
-                canvas = Image.new("RGB", (width, height), (21, 27, 43))
-                draw = ImageDraw.Draw(canvas, "RGBA")
-                draw.rounded_rectangle((36, height * 0.22, width - 36, height * 0.78), radius=28, fill=(0, 0, 0, 150), outline=(255, 255, 255, 45), width=2)
-                layout = ImageFont.Layout.RAQM
-                pil_font = ImageFont.truetype(font, 42 if req.aspect_ratio == "9:16" else 48, layout_engine=layout)
-                # Pillow/RAQM performs proper Indic and Arabic shaping; FFmpeg drawtext often does not.
-                max_width = width - 112
-                wrapped, current = [], ""
-                for word in " ".join(lines).split():
-                    trial = (current + " " + word).strip()
-                    if current and draw.textlength(trial, font=pil_font, direction="ltr") > max_width:
-                        wrapped.append(current); current = word
-                    else:
-                        current = trial
-                if current: wrapped.append(current)
-                rendered = "\n".join(wrapped)
-                draw.multiline_text((width // 2, height // 2), rendered, font=pil_font, fill=(255,255,255,255), anchor="mm", align="center", spacing=18, direction="ltr")
-                canvas.save(image, format="PNG")
-            except Exception as exc:
-                raise HTTPException(500, f"Unicode text rendering failed: {exc}")
-        clip = job_dir / f"clip_{i}.mp4"
-        frames = 25 * 5
+    for i in range(1, len(scenes)+1):
+        image = folder / f"scene_{i}.png"
+        clip = folder / f"clip_{i}.mp4"
+        frames = 125
         zoom = f"zoompan=z='min(zoom+0.0008,1.08)':d={frames}:s={width}x{height}:fps=25"
         p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",zoom,"-t","5","-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
-        if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-700:])
+        if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-500:])
         clips.append(clip)
-    concat=job_dir/"concat.txt"
-    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips))
-    video=job_dir/"shortverse.mp4"
+    concat=folder/"concat.txt"
+    concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in clips))
+    video=folder/"shortverse.mp4"
     p=subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)],capture_output=True,text=True)
-    if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-700:])
-    return {"job_id":job_id,"scene_count":len(scenes),"aspect_ratio":req.aspect_ratio,"status":"completed","visual_mode":"ai_generated_images" if ai_images else "basic_text_fallback","download_url":f"/download/{job_id}"}
+    if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-500:])
+    return {"job_id":job_id,"status":"completed","visual_mode":"approved_storyboard_still_images_with_motion","download_url":f"/download/{job_id}"}
+
+@app.post("/api/produce")
+def produce(req: ProduceRequest):
+    # Backward-compatible legacy route; storyboard-first is the preferred workflow.
+    result = create_storyboard(req)
+    return render_storyboard(result["job_id"])
 
 @app.get("/download/{job_id}")
 def download(job_id: str):
-    from fastapi.responses import FileResponse
     video=OUT/job_id/"shortverse.mp4"
     if not video.exists(): raise HTTPException(404,"Video not found")
     return FileResponse(video,media_type="video/mp4",filename="SHORTVERSE-Short.mp4")
