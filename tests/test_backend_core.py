@@ -177,6 +177,27 @@ class ProjectLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(invalid_scene.status_code, 400)
 
+    def test_multitrack_render_plan_sorts_clips_and_ignores_muted_tracks(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"].append({
+            "clip_id": "overlay-shot", "kind": "video", "start": 2,
+            "duration": 4, "source_in": 1, "source_out": 4,
+            "scene_id": None, "content": "", "asset": "overlay.mp4"
+        })
+        tracks[1]["muted"] = True
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200)
+        plan = self.client.get(f"/api/projects/{self.job_id}/timeline/render-plan")
+        self.assertEqual(plan.status_code, 200)
+        payload = plan.json()
+        self.assertEqual(payload["render_engine"], "timeline_plan_only")
+        self.assertEqual(payload["track_count"], 3)
+        self.assertEqual(payload["duration"], 6.0)
+        video_clips = payload["tracks"][0]["clips"]
+        self.assertEqual(video_clips[-1]["clip_id"], "overlay-shot")
+        self.assertEqual(video_clips[-1]["duration"], 3.0)
+        self.assertEqual(video_clips[-1]["source_out"], 4.0)
+
     def test_multitrack_rejects_invalid_source_trim_range(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"][0]["source_in"] = 8
