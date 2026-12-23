@@ -268,6 +268,32 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
 
+    def test_multitrack_render_rejects_invalid_final_mp4_and_removes_it(self):
+        scene_image = self.out / self.job_id / "scene_1.png"
+        scene_image.write_bytes(b"test image bytes")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "scene-1", "kind": "image", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": 1, "content": "", "asset": "scene_1.png"
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        def fake_process(command, capture_output=True, text=True, timeout=1800):
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
+                    "streams": [], "format": {"duration": "0"}
+                }), stderr="")
+            Path(command[-1]).write_bytes(b"invalid mp4")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("did not pass MP4 media verification", response.json()["detail"])
+        self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
+
     def test_multitrack_render_handles_ffprobe_timeout(self):
         project_folder = self.out / self.job_id
         asset_dir = project_folder / "timeline_assets"
