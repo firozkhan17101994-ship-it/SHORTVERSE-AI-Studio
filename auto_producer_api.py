@@ -418,6 +418,11 @@ def render_multitrack_timeline(job_id: str):
         if expected not in stream_types:
             raise HTTPException(400, f"{expected.title()} clip {clip_id} has no {expected} stream.")
     for track in plan["tracks"]:
+        track_type = track.get("track_type", "")
+        if track.get("visible", True) is False:
+            continue
+        if track.get("muted", False) and track_type == "audio":
+            continue
         for clip in track["clips"]:
             kind = clip["kind"]
             if kind in ("video", "image"):
