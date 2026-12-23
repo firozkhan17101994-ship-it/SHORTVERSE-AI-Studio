@@ -377,7 +377,7 @@ def get_timeline_render_plan(job_id: str):
 
 
 @app.post("/api/projects/{job_id}/timeline/render")
-def render_multitrack_timeline(job_id: str, settings: RenderSettings = RenderSettings()):
+def render_multitrack_timeline(job_id: str):
     folder, data = load_project(job_id)
     if not shutil.which("ffmpeg"):
         raise HTTPException(503, "FFmpeg is not installed on this host.")
@@ -385,8 +385,6 @@ def render_multitrack_timeline(job_id: str, settings: RenderSettings = RenderSet
     if not plan["clip_count"] or plan["duration"] <= 0:
         raise HTTPException(400, "Add at least one visible timeline clip before rendering.")
     width, height = ((720, 1280) if data.get("aspect_ratio") == "9:16" else (1280, 720))
-    if settings.quality == "1080p":
-        width, height = ((1080, 1920) if data.get("aspect_ratio") == "9:16" else (1920, 1080))
     duration = min(float(plan["duration"]), 3600.0)
     command = ["ffmpeg", "-y", "-f", "lavfi", "-i",
                f"color=c=black:s={width}x{height}:r=25:d={duration}"]
