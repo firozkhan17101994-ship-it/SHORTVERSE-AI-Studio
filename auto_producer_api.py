@@ -275,6 +275,10 @@ def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
         for clip in track["clips"]:
             if clip["scene_id"] is not None and clip["scene_id"] not in scene_ids:
                 raise HTTPException(400, f"Clip {clip['clip_id']} references an unknown scene.")
+            asset = clip.get("asset", "")
+            if asset and (asset.startswith("/") or asset.startswith("\\\\") or "\\\\" in asset or ":" in asset
+                          or any(part in ("", ".", "..") for part in asset.split("/"))):
+                raise HTTPException(400, f"Clip {clip['clip_id']} has an unsafe asset path.")
             if clip["source_out"] is not None and clip["source_out"] <= clip["source_in"]:
                 raise HTTPException(400, f"Clip {clip['clip_id']} has an invalid source range.")
     data["timeline_tracks"] = tracks
