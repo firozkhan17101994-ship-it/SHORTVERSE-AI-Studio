@@ -495,8 +495,27 @@ def render_multitrack_timeline(job_id: str):
         raise HTTPException(504, "Multitrack render exceeded the 30-minute limit.")
     if result.returncode or not output.is_file() or output.stat().st_size == 0:
         raise HTTPException(500, "Multitrack render failed: " + (result.stderr or "")[-1200:])
-    return {"status": "rendered", "filename": output.name, "duration": duration,
+    try:
+        verification = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height",
+             "-of", "json", str(output)],
+            capture_output=True, text=True, timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        output.unlink(missing_ok=True)
+        raise HTTPException(504, "Rendered MP4 verification timed out.")
+    try:
+        media_info = json.loads(verification.stdout) if verification.returncode == 0 else {}
+        streams = media_info.get("streams", [])
+        format_duration = float(media_info.get("format", {}).get("duration", 0))
+    except (ValueError, TypeError):
+        streams, format_duration = [], 0.0
+    if not any(stream.get("codec_type") == "video" for stream in streams) or format_duration <= 0:
+        output.unlink(missing_ok=True)
+        raise HTTPException(500, "FFmpeg output did not pass MP4 media verification.")
+    return {"status": "rendered", "filename": output.name, "duration": round(format_duration, 3),
             "track_count": plan["track_count"], "clip_count": plan["clip_count"],
+            "width": width, "height": height, "size_bytes": output.stat().st_size,
             "download_url": f"/api/projects/{job_id}/rendered/multitrack_render.mp4"}
 
 
