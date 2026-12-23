@@ -177,6 +177,16 @@ class ProjectLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(invalid_scene.status_code, 400)
 
+    def test_multitrack_rejects_invalid_source_trim_range(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"][0]["source_in"] = 8
+        tracks[0]["clips"][0]["source_out"] = 7
+        response = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks",
+            json={"tracks": tracks},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
