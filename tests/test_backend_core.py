@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 
 from auto_producer_api import ProduceRequest, get_character_anchor, split_script, visual_prompt
 
@@ -233,6 +234,32 @@ class ProjectLifecycleTests(unittest.TestCase):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
         self.assertEqual(response.status_code, 400)
         self.assertIn("at least one visible timeline clip", response.json()["detail"])
+
+    def test_multitrack_render_creates_downloadable_mp4_with_scene_image(self):
+        scene_image = self.out / self.job_id / "scene_1.png"
+        scene_image.write_bytes(b"test image bytes")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "scene-1", "kind": "image", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": 1, "content": "", "asset": "scene_1.png"
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200)
+        def fake_ffmpeg(command, capture_output=True, text=True, timeout=1800):
+            output_path = Path(command[-1])
+            output_path.write_bytes(b"fake mp4")
+            return SimpleNamespace(returncode=0, stderr="")
+        with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_ffmpeg):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "rendered")
+        download = self.client.get(response.json()["download_url"])
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download.content, b"fake mp4")
 
     def test_multitrack_render_rejects_unregistered_media_asset(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
