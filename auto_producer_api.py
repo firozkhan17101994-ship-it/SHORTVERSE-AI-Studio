@@ -247,6 +247,18 @@ async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":target.name,"message":"Background music saved for this project."}
 
+@app.delete("/api/projects/{job_id}/music")
+def remove_background_music(job_id: str):
+    folder, data = load_project(job_id)
+    music_name = data.pop("background_music", None)
+    if music_name:
+        music_path = (folder / music_name).resolve()
+        if music_path.parent == folder.resolve() and music_path.exists():
+            music_path.unlink()
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "removed", "message": "Background music removed from this project."}
+
+
 @app.patch("/api/projects/{job_id}/audio-settings")
 def update_audio_settings(job_id: str, update: AudioSettingsUpdate):
     folder, data = load_project(job_id)
