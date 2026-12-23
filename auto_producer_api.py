@@ -320,7 +320,7 @@ def render_storyboard(job_id: str):
     music_path = folder / music_name if music_name else None
     if music_path and music_path.exists():
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-stream_loop","-1","-i",str(music_path),
-                   "-filter_complex","[1:a]volume=1.0[voice];[2:a]volume={data.get("music_volume", 0.18)}[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                   "-filter_complex",f"[1:a]volume=1.0[voice];[2:a]volume={data.get('music_volume', 0.18)}[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                    "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     else:
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
