@@ -198,6 +198,15 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(overlay["duration"], 3.0)
         self.assertEqual(overlay["source_out"], 4.0)
 
+    def test_multitrack_rejects_unsafe_asset_paths(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"][0]["asset"] = "../../outside.mp4"
+        response = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks",
+            json={"tracks": tracks},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_multitrack_rejects_invalid_source_trim_range(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"][0]["source_in"] = 8
