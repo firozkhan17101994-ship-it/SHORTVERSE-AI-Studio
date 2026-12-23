@@ -151,7 +151,7 @@ def list_projects():
         if folder.is_dir() and path.exists():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                projects.append({"job_id":folder.name,"language":data.get("language","Hindi"),
+                projects.append({"job_id":folder.name,"project_name":data.get("project_name","Untitled Project"),"language":data.get("language","Hindi"),
                     "aspect_ratio":data.get("aspect_ratio","9:16"),"scene_count":len(data.get("scenes",[])),
                     "script_preview":data.get("script","")[:160],"status":data.get("status","saved")})
             except Exception:
