@@ -129,6 +129,14 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(restored_project.status_code, 200)
         self.assertEqual(restored_project.json()["project_name"], "Test Project")
 
+    def test_srt_export_contains_real_line_breaks_and_sequential_timing(self):
+        response = self.client.get(f"/download/{self.job_id}/subtitles")
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode("utf-8-sig")
+        self.assertIn("1\n00:00:00,000 --> 00:00:05,000\nFirst scene", content)
+        self.assertIn("2\n00:00:05,000 --> 00:00:11,000\nSecond scene", content)
+        self.assertNotIn("\\\\n", content)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
