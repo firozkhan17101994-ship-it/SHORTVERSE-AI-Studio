@@ -248,18 +248,47 @@ class ProjectLifecycleTests(unittest.TestCase):
             track["clips"] = []
         saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         self.assertEqual(saved.status_code, 200)
-        def fake_ffmpeg(command, capture_output=True, text=True, timeout=1800):
+        def fake_process(command, capture_output=True, text=True, timeout=1800):
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout="video\\n", stderr="")
             output_path = Path(command[-1])
             output_path.write_bytes(b"fake mp4")
-            return SimpleNamespace(returncode=0, stderr="")
-        with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"), \
-             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_ffmpeg):
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/"+name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "rendered")
         download = self.client.get(response.json()["download_url"])
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
+
+    def test_multitrack_render_rejects_video_file_without_video_stream(self):
+        project_folder = self.out / self.job_id
+        asset_dir = project_folder / "timeline_assets"
+        asset_dir.mkdir(exist_ok=True)
+        filename = "asset_" + "b" * 32 + ".mp4"
+        (asset_dir / filename).write_bytes(b"not a video")
+        data_path = project_folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data["timeline_assets"] = [{"filename": filename, "kind": "video", "size": 10}]
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "bad-video", "kind": "video", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": "timeline_assets/" + filename
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        def fake_probe(command, capture_output=True, text=True, timeout=30):
+            return SimpleNamespace(returncode=0, stdout="audio\\n", stderr="")
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/"+name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_probe):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("no video stream", response.json()["detail"])
 
     def test_multitrack_render_rejects_unregistered_media_asset(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
