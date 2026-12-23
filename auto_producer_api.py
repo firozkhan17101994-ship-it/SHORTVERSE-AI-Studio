@@ -527,7 +527,7 @@ class ProjectRename(BaseModel):
 @app.patch("/api/projects/{job_id}/name")
 def rename_project(job_id: str, update: ProjectRename):
     folder, data = load_project(job_id)
-    name = re.sub(r"\\s+", " ", update.name).strip()
+    name = re.sub(r"\s+", " ", update.name).strip()
     if not name:
         raise HTTPException(400, "Project name cannot be empty.")
     data["project_name"] = name
