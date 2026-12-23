@@ -44,6 +44,9 @@ class TimelineClip(BaseModel):
     scene_id: int | None = Field(default=None, ge=1)
     content: str = Field(default="", max_length=10000)
     asset: str = Field(default="", max_length=500)
+    volume: float = Field(default=1.0, ge=0, le=2)
+    fade_in: float = Field(default=0, ge=0, le=30)
+    fade_out: float = Field(default=0, ge=0, le=30)
 
     @classmethod
     def validate_source_range(cls, values):
@@ -362,6 +365,9 @@ def get_timeline_render_plan(job_id: str):
                 "source_out": round(source_in + duration, 3),
                 "scene_id": clip.get("scene_id"),
                 "content": clip.get("content", ""), "asset": clip.get("asset", ""),
+                "volume": float(clip.get("volume", 1.0)),
+                "fade_in": min(float(clip.get("fade_in", 0)), duration),
+                "fade_out": min(float(clip.get("fade_out", 0)), duration),
                 "asset_url": (f"/api/projects/{job_id}/timeline/assets/{Path(clip['asset']).name}" if clip.get("asset", "").startswith("timeline_assets/") else None),
             })
         planned_clips.sort(key=lambda item: (item["start"], item["clip_id"]))
@@ -460,7 +466,13 @@ def render_multitrack_timeline(job_id: str):
                 command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
                 label = f"a{len(audio_labels)}"
                 delay = int(round(clip["start"] * 1000))
-                video_filters.append(f"[{input_index}:a]asetpts=PTS-STARTPTS,adelay={delay}|{delay},apad,atrim=0:{duration}[{label}]")
+                audio_chain = f"[{input_index}:a]asetpts=PTS-STARTPTS,volume={clip['volume']},adelay={delay}|{delay},apad,atrim=0:{duration}"
+                if clip["fade_in"] > 0:
+                    audio_chain += f",afade=t=in:st={clip['start']}:d={clip['fade_in']}"
+                if clip["fade_out"] > 0:
+                    fade_start = clip["end"] - clip["fade_out"]
+                    audio_chain += f",afade=t=out:st={fade_start}:d={clip['fade_out']}"
+                video_filters.append(audio_chain + f"[{label}]")
                 audio_labels.append(f"[{label}]")
                 input_index += 1
             elif kind == "text":
