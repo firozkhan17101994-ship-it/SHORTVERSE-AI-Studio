@@ -223,6 +223,26 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_multitrack_render_rejects_empty_timeline(self):
+        with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("at least one visible timeline clip", response.json()["detail"])
+
+    def test_multitrack_render_rejects_unregistered_media_asset(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "missing-video", "kind": "video", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": "timeline_assets/asset_" + "a" * 32 + ".mp4"
+        }]
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200)
+        with patch.object(auto_producer_api.shutil, "which", return_value="/usr/bin/ffmpeg"):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("unregistered asset", response.json()["detail"])
+
     def test_timeline_asset_download_rejects_unregistered_or_invalid_filename(self):
         invalid = self.client.get(
             f"/api/projects/{self.job_id}/timeline/assets/../../storyboard.json"
