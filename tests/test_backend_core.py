@@ -223,6 +223,16 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_timeline_asset_download_rejects_unregistered_or_invalid_filename(self):
+        invalid = self.client.get(
+            f"/api/projects/{self.job_id}/timeline/assets/../../storyboard.json"
+        )
+        self.assertIn(invalid.status_code, (400, 404, 405))
+        unregistered = self.client.get(
+            f"/api/projects/{self.job_id}/timeline/assets/asset_" + "a" * 32 + ".mp4"
+        )
+        self.assertEqual(unregistered.status_code, 404)
+
     def test_timeline_asset_upload_rejects_unsupported_extension(self):
         response = self.client.post(
             f"/api/projects/{self.job_id}/timeline/assets",
