@@ -382,10 +382,10 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
     for subtitle_index, subtitle_scene in enumerate(data["scenes"], 1):
         subtitle_duration = float(subtitle_scene.get("duration", 5))
         subtitle_text = subtitle_scene.get("subtitle_text", subtitle_scene["story_text"])
-        subtitle_rows.append(f"{subtitle_index}\\n{subtitle_stamp(elapsed)} --> {subtitle_stamp(elapsed + subtitle_duration)}\\n{subtitle_text}\\n")
+        subtitle_rows.append(f"{subtitle_index}\n{subtitle_stamp(elapsed)} --> {subtitle_stamp(elapsed + subtitle_duration)}\n{subtitle_text}\n")
         elapsed += subtitle_duration
     subtitle_file = folder / "render_subtitles.srt"
-    subtitle_file.write_text("\\n".join(subtitle_rows), encoding="utf-8-sig")
+    subtitle_file.write_text("\n".join(subtitle_rows), encoding="utf-8-sig")
     clips=[]
     for i, scene_data in enumerate(data["scenes"], 1):
         scene_id = int(scene_data["id"])
@@ -417,7 +417,7 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
                    "-filter_complex",f"[1:a]volume=1.0[voice];[2:a]volume={data.get('music_volume', 0.18)}[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                    "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},{subtitle_filter},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     else:
-        command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
+        command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},{subtitle_filter},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     p=subprocess.run(command,capture_output=True,text=True)
     if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-500:])
     return {"job_id":job_id,"status":"completed","visual_mode":"approved_storyboard_still_images_with_motion","download_url":f"/download/{job_id}"}
