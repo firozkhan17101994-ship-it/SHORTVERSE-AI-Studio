@@ -40,3 +40,103 @@ class StoryboardCoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+import json
+import tempfile
+import zipfile
+import io
+from pathlib import Path
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+import auto_producer_api
+
+
+class ProjectLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.out = Path(self.temp.name)
+        self.job_id = "a" * 32
+        folder = self.out / self.job_id
+        folder.mkdir()
+        data = {
+            "job_id": self.job_id,
+            "project_name": "Test Project",
+            "language": "Hindi",
+            "aspect_ratio": "9:16",
+            "script": "Test story",
+            "scenes": [
+                {"id": 1, "story_text": "First scene", "visual_prompt": "First visual prompt", "duration": 5},
+                {"id": 2, "story_text": "Second scene", "visual_prompt": "Second visual prompt", "duration": 6},
+            ],
+        }
+        (folder / "storyboard.json").write_text(json.dumps(data), encoding="utf-8")
+        self.patch_out = patch.object(auto_producer_api, "OUT", self.out)
+        self.patch_out.start()
+        self.client = TestClient(auto_producer_api.app)
+
+    def tearDown(self):
+        self.patch_out.stop()
+        self.temp.cleanup()
+
+    def test_project_read_and_rename(self):
+        response = self.client.get(f"/api/projects/{self.job_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["project_name"], "Test Project")
+        renamed = self.client.patch(f"/api/projects/{self.job_id}/name", json={"name": "  New   Name "})
+        self.assertEqual(renamed.status_code, 200)
+        self.assertEqual(renamed.json()["project_name"], "New Name")
+
+    def test_scene_order_and_timeline_validation(self):
+        reordered = self.client.patch(f"/api/projects/{self.job_id}/scene-order", json={"order": [2, 1]})
+        self.assertEqual(reordered.status_code, 200)
+        self.assertEqual(reordered.json()["order"], [2, 1])
+        invalid = self.client.patch(f"/api/projects/{self.job_id}/scene-order", json={"order": [2, 2]})
+        self.assertEqual(invalid.status_code, 400)
+        saved = self.client.patch(f"/api/projects/{self.job_id}/timeline", json={"durations": [4.5, 7]})
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["durations"], [4.5, 7.0])
+        invalid_duration = self.client.patch(f"/api/projects/{self.job_id}/timeline", json={"durations": [0, 5]})
+        self.assertEqual(invalid_duration.status_code, 400)
+
+    def test_scene_content_duplicate_and_delete(self):
+        edited = self.client.patch(
+            f"/api/projects/{self.job_id}/scenes/1/content",
+            json={"story_text": "Updated first scene", "speaker": "Zaid", "subtitle_text": "Updated subtitle"},
+        )
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()["scene"]["speaker"], "Zaid")
+        duplicated = self.client.post(f"/api/projects/{self.job_id}/scenes/1/duplicate")
+        self.assertEqual(duplicated.status_code, 200)
+        self.assertEqual(duplicated.json()["scene"]["id"], 3)
+        deleted = self.client.delete(f"/api/projects/{self.job_id}/scenes/2")
+        self.assertEqual(deleted.status_code, 200)
+        project = self.client.get(f"/api/projects/{self.job_id}").json()
+        self.assertEqual([s["id"] for s in project["scenes"]], [1, 3])
+
+    def test_json_and_zip_backup_restore(self):
+        exported = self.client.get(f"/api/projects/{self.job_id}/export")
+        self.assertEqual(exported.status_code, 200)
+        archive = self.client.get(f"/api/projects/{self.job_id}/export-archive")
+        self.assertEqual(archive.status_code, 200)
+        restored = self.client.post(
+            "/api/projects/import-archive",
+            files={"archive": ("backup.zip", archive.content, "application/zip")},
+        )
+        self.assertEqual(restored.status_code, 200)
+        restored_id = restored.json()["job_id"]
+        restored_project = self.client.get(f"/api/projects/{restored_id}")
+        self.assertEqual(restored_project.status_code, 200)
+        self.assertEqual(restored_project.json()["project_name"], "Test Project")
+
+    def test_restore_rejects_zip_path_traversal(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("../outside.txt", "unsafe")
+            archive.writestr("storyboard.json", json.dumps({"scenes": [{"id": 1}]}))
+        response = self.client.post(
+            "/api/projects/import-archive",
+            files={"archive": ("unsafe.zip", buffer.getvalue(), "application/zip")},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse((self.out.parent / "outside.txt").exists())
