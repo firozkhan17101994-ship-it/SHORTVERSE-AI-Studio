@@ -263,6 +263,31 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
 
+    def test_multitrack_render_handles_ffprobe_timeout(self):
+        project_folder = self.out / self.job_id
+        asset_dir = project_folder / "timeline_assets"
+        asset_dir.mkdir(exist_ok=True)
+        filename = "asset_" + "c" * 32 + ".mp4"
+        (asset_dir / filename).write_bytes(b"video bytes")
+        data_path = project_folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data["timeline_assets"] = [{"filename": filename, "kind": "video", "size": 11}]
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "slow-probe", "kind": "video", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": None, "content": "", "asset": "timeline_assets/" + filename
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=auto_producer_api.subprocess.TimeoutExpired("ffprobe", 30)):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 504)
+        self.assertIn("inspection timed out", response.json()["detail"])
+
     def test_multitrack_render_rejects_video_file_without_video_stream(self):
         project_folder = self.out / self.job_id
         asset_dir = project_folder / "timeline_assets"
