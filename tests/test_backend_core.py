@@ -348,8 +348,8 @@ class ProjectLifecycleTests(unittest.TestCase):
             "scene_id": None, "content": "", "asset": uploaded_video.json()["asset"]
         }]
         tracks[1]["clips"] = [{
-            "clip_id": "real-audio", "kind": "audio", "start": 0,
-            "duration": 2, "source_in": 0, "source_out": None,
+            "clip_id": "real-audio", "kind": "audio", "start": 0.5,
+            "duration": 1.5, "source_in": 0, "source_out": None,
             "scene_id": None, "content": "", "asset": uploaded_audio.json()["asset"]
         }]
         for track in tracks[2:]:
@@ -362,14 +362,16 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(download.status_code, 200)
         output = self.out / self.job_id / "multitrack_render.mp4"
         probe = subprocess.run([
-            ffprobe, "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type,start_time:format=duration",
             "-of", "json", str(output)
         ], capture_output=True, text=True, check=True, timeout=30)
         info = json.loads(probe.stdout)
         stream_types = {stream["codec_type"] for stream in info["streams"]}
         self.assertIn("video", stream_types)
         self.assertIn("audio", stream_types)
-        self.assertGreater(float(info["format"]["duration"]), 1.5)
+        self.assertGreater(float(info["format"]["duration"]), 1.8)
+        audio_stream = next(stream for stream in info["streams"] if stream["codec_type"] == "audio")
+        self.assertGreaterEqual(float(audio_stream.get("start_time", 0)), 0.35)
 
     def test_multitrack_render_rejects_invalid_final_mp4_and_removes_it(self):
         scene_image = self.out / self.job_id / "scene_1.png"
