@@ -310,3 +310,54 @@ def download(job_id: str):
     video=OUT/job_id/"shortverse.mp4"
     if not video.exists(): raise HTTPException(404,"Video not found")
     return FileResponse(video,media_type="video/mp4",filename="SHORTVERSE-Short.mp4")
+
+
+class SceneContentUpdate(BaseModel):
+    story_text: str = Field(min_length=1, max_length=5000)
+    speaker: str = Field(default="", max_length=120)
+
+@app.patch("/api/projects/{job_id}/scenes/{scene_id}/content")
+def update_scene_content(job_id: str, scene_id: int, update: SceneContentUpdate):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    scene["story_text"] = update.story_text.strip()
+    scene["speaker"] = update.speaker.strip()
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "scene": scene}
+
+@app.post("/api/projects/{job_id}/scenes/{scene_id}/duplicate")
+def duplicate_scene(job_id: str, scene_id: int):
+    folder, data = load_project(job_id)
+    index = next((i for i, s in enumerate(data["scenes"]) if int(s.get("id", 0)) == scene_id), None)
+    if index is None:
+        raise HTTPException(404, "Scene not found.")
+    new_id = max([int(s.get("id", 0)) for s in data["scenes"]] + [0]) + 1
+    original = data["scenes"][index]
+    clone = dict(original)
+    clone["id"] = new_id
+    clone["status"] = "duplicated"
+    clone["image_url"] = f"/api/storyboard/{job_id}/image/{new_id}"
+    data["scenes"].insert(index + 1, clone)
+    source = folder / f"scene_{scene_id}.png"
+    target = folder / f"scene_{new_id}.png"
+    if source.exists():
+        shutil.copy2(source, target)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "duplicated", "scene": clone}
+
+@app.delete("/api/projects/{job_id}/scenes/{scene_id}")
+def delete_scene(job_id: str, scene_id: int):
+    folder, data = load_project(job_id)
+    if len(data["scenes"]) <= 1:
+        raise HTTPException(400, "A project must keep at least one scene.")
+    index = next((i for i, s in enumerate(data["scenes"]) if int(s.get("id", 0)) == scene_id), None)
+    if index is None:
+        raise HTTPException(404, "Scene not found.")
+    data["scenes"].pop(index)
+    image = folder / f"scene_{scene_id}.png"
+    if image.exists():
+        image.unlink()
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "deleted", "scene_id": scene_id}
