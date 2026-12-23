@@ -310,7 +310,13 @@ def render_storyboard(job_id: str):
         duration = float(scene_data.get("duration", 5))
         frames = max(25, int(duration * 25))
         zoom = f"zoompan=z='min(zoom+0.0008,1.08)':d={frames}:s={width}x{height}:fps=25"
-        p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",zoom,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
+        transition = scene_data.get("transition", "cut")
+        if transition == "fade":
+            fade_start = max(0, duration - 0.35)
+            video_filter = zoom + f",fade=t=in:st=0:d=0.35,fade=t=out:st={fade_start}:d=0.35"
+        else:
+            video_filter = zoom
+        p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",video_filter,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
         if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-500:])
         clips.append(clip)
     concat=folder/"concat.txt"
@@ -359,6 +365,19 @@ def download(job_id: str):
     if not video.exists(): raise HTTPException(404,"Video not found")
     return FileResponse(video,media_type="video/mp4",filename="SHORTVERSE-Short.mp4")
 
+
+class SceneTransitionUpdate(BaseModel):
+    transition: str = Field(default="cut", pattern="^(cut|fade)$")
+
+@app.patch("/api/projects/{job_id}/scenes/{scene_id}/transition")
+def update_scene_transition(job_id: str, scene_id: int, update: SceneTransitionUpdate):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    scene["transition"] = update.transition
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"saved","transition":scene["transition"]}
 
 class SceneContentUpdate(BaseModel):
     story_text: str = Field(min_length=1, max_length=5000)
