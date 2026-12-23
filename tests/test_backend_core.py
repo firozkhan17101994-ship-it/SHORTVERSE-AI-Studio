@@ -198,6 +198,27 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(overlay["duration"], 3.0)
         self.assertEqual(overlay["source_out"], 4.0)
 
+    def test_timeline_asset_upload_and_retrieval(self):
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("sample.mp3", b"fake audio bytes", "audio/mpeg")},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["kind"], "audio")
+        self.assertTrue(payload["asset"].startswith("timeline_assets/asset_"))
+        filename = payload["asset"].split("/")[-1]
+        download = self.client.get(f"/api/projects/{self.job_id}/timeline/assets/{filename}")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download.content, b"fake audio bytes")
+
+    def test_timeline_asset_upload_rejects_unsupported_extension(self):
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("payload.exe", b"not media", "application/octet-stream")},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_multitrack_rejects_unsafe_asset_paths(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"][0]["asset"] = "../../outside.mp4"
