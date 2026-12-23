@@ -143,7 +143,7 @@ def produce(req: ProduceRequest):
                     else:
                         current = trial
                 if current: wrapped.append(current)
-                rendered = "\\n".join(wrapped)
+                rendered = "\n".join(wrapped)
                 draw.multiline_text((width // 2, height // 2), rendered, font=pil_font, fill=(255,255,255,255), anchor="mm", align="center", spacing=18, direction="ltr")
                 canvas.save(image, format="PNG")
             except Exception as exc:
