@@ -528,6 +528,52 @@ def export_project_archive(job_id: str):
     return FileResponse(target, media_type="application/zip", filename=f"{safe_name}-backup.zip")
 
 
+@app.post("/api/projects/import-archive")
+async def import_project_archive(archive: UploadFile = File(...)):
+    payload = await archive.read()
+    if not payload or len(payload) > 100 * 1024 * 1024:
+        raise HTTPException(413, "Project backup must be between 1 byte and 100 MB.")
+    job_id = uuid.uuid4().hex
+    folder = OUT / job_id
+    folder.mkdir(parents=True, exist_ok=False)
+    try:
+        import io
+        with zipfile.ZipFile(io.BytesIO(payload), "r") as source:
+            members = source.infolist()
+            if len(members) > 2000:
+                raise HTTPException(400, "Backup contains too many files.")
+            expanded = sum(item.file_size for item in members)
+            if expanded > 250 * 1024 * 1024:
+                raise HTTPException(413, "Expanded project backup exceeds 250 MB.")
+            for item in members:
+                member_path = Path(item.filename)
+                if member_path.is_absolute() or ".." in member_path.parts or not member_path.parts:
+                    raise HTTPException(400, "Backup contains an unsafe file path.")
+                if item.is_dir():
+                    continue
+                destination = (folder / member_path).resolve()
+                if folder.resolve() not in destination.parents:
+                    raise HTTPException(400, "Backup contains an unsafe file path.")
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with source.open(item, "r") as src, destination.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+        project_file = folder / "storyboard.json"
+        if not project_file.exists():
+            raise HTTPException(400, "Backup is missing storyboard.json.")
+        data = json.loads(project_file.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("scenes"), list) or not data["scenes"]:
+            raise HTTPException(400, "Backup contains invalid project data.")
+        data["job_id"] = job_id
+        project_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"status": "imported", "job_id": job_id, "project_name": data.get("project_name", "Restored project")}
+    except HTTPException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    except (zipfile.BadZipFile, json.JSONDecodeError, OSError, ValueError) as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(400, f"Could not restore project backup: {exc}")
+
+
 @app.get("/api/projects/{job_id}/export")
 def export_project(job_id: str):
     folder, data = load_project(job_id)
