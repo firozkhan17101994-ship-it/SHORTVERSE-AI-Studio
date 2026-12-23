@@ -278,6 +278,9 @@ async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = Fil
 
 class RenderSettings(BaseModel):
     quality: str = Field(default="720p", pattern="^(720p|1080p)$")
+    subtitle_size: int = Field(default=24, ge=16, le=48)
+    subtitle_position: str = Field(default="bottom", pattern="^(bottom|middle|top)$")
+    subtitle_color: str = Field(default="white", pattern="^(white|yellow|cyan)$")
 
 @app.post("/api/render/{job_id}")
 def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
@@ -313,6 +316,22 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
         width, height = (1080,1920) if data["aspect_ratio"] == "9:16" else (1920,1080)
     else:
         width, height = (720,1280) if data["aspect_ratio"] == "9:16" else (1280,720)
+    # Build a timed subtitle file for optional in-video styling.
+    elapsed = 0.0
+    subtitle_rows = []
+    def subtitle_stamp(seconds):
+        millis = int(round(seconds * 1000))
+        hours, millis = divmod(millis, 3600000)
+        minutes, millis = divmod(millis, 60000)
+        secs, millis = divmod(millis, 1000)
+        return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+    for subtitle_index, subtitle_scene in enumerate(data["scenes"], 1):
+        subtitle_duration = float(subtitle_scene.get("duration", 5))
+        subtitle_text = subtitle_scene.get("subtitle_text", subtitle_scene["story_text"])
+        subtitle_rows.append(f"{subtitle_index}\\n{subtitle_stamp(elapsed)} --> {subtitle_stamp(elapsed + subtitle_duration)}\\n{subtitle_text}\\n")
+        elapsed += subtitle_duration
+    subtitle_file = folder / "render_subtitles.srt"
+    subtitle_file.write_text("\\n".join(subtitle_rows), encoding="utf-8-sig")
     clips=[]
     for i, scene_data in enumerate(data["scenes"], 1):
         scene_id = int(scene_data["id"])
@@ -335,10 +354,14 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
     video=folder/"shortverse.mp4"
     music_name = data.get("background_music")
     music_path = folder / music_name if music_name else None
+    color_code = {"white":"&H00FFFFFF","yellow":"&H0000FFFF","cyan":"&H00FFFF00"}[settings.subtitle_color]
+    alignment = {"bottom":2,"middle":5,"top":8}[settings.subtitle_position]
+    subtitle_path = str(subtitle_file).replace("\\\\", "/").replace(":", "\\\\:")
+    subtitle_filter = f"subtitles=filename='{subtitle_path}':force_style='FontSize={settings.subtitle_size},PrimaryColour={color_code},Outline=1,BorderStyle=1,Alignment={alignment},MarginV=36'"
     if music_path and music_path.exists():
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-stream_loop","-1","-i",str(music_path),
                    "-filter_complex",f"[1:a]volume=1.0[voice];[2:a]volume={data.get('music_volume', 0.18)}[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-                   "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
+                   "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},{subtitle_filter},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     else:
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     p=subprocess.run(command,capture_output=True,text=True)
