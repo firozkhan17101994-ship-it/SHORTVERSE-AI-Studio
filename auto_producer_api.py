@@ -86,7 +86,7 @@ def root():
 def health():
     return {"status":"ok","ffmpeg":bool(shutil.which("ffmpeg")),
             "ai_images_configured":bool(POLLINATIONS_KEY),"image_model":IMAGE_MODEL if POLLINATIONS_KEY else None,
-            "storyboard_api":True,"voice_cloning_api":False,"ai_video_api":False}
+            "storyboard_api":True,"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":False}
 
 @app.post("/api/storyboard")
 def create_storyboard(req: StoryboardRequest):
@@ -152,6 +152,41 @@ def update_timeline(job_id: str, update: TimelineUpdate):
         scene["duration"] = round(float(duration), 1)
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"saved","durations":[s["duration"] for s in data["scenes"]]}
+
+@app.post("/api/projects/{job_id}/reference-images")
+async def upload_character_reference(job_id: str, reference: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    allowed = {".png", ".jpg", ".jpeg", ".webp"}
+    suffix = Path(reference.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, "Upload a PNG, JPG, JPEG, or WEBP reference image.")
+    payload = await reference.read()
+    if not payload or len(payload) > 10 * 1024 * 1024:
+        raise HTTPException(413, "Reference image must be between 1 byte and 10 MB.")
+    refs = folder / "character_references"
+    refs.mkdir(exist_ok=True)
+    filename = f"reference_{uuid.uuid4().hex[:10]}{suffix}"
+    target = refs / filename
+    target.write_bytes(payload)
+    data.setdefault("character_reference_files", []).append(filename)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"uploaded","filename":filename,"message":"Reference image stored with this project. Current image provider does not yet condition generation on uploaded reference images."}
+
+@app.post("/api/projects/{job_id}/voice-sample")
+async def upload_voice_sample(job_id: str, sample: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    allowed = {".mp3", ".wav", ".m4a", ".aac", ".ogg"}
+    suffix = Path(sample.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, or OGG voice sample.")
+    payload = await sample.read()
+    if not payload or len(payload) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Voice sample must be between 1 byte and 25 MB.")
+    target = folder / ("voice_reference" + suffix)
+    target.write_bytes(payload)
+    data["voice_reference_file"] = target.name
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"uploaded","filename":target.name,"message":"Voice sample stored privately with this project. Voice cloning is not active until a cloning provider and API credentials are configured."}
 
 @app.post("/api/projects/{job_id}/music")
 async def upload_background_music(job_id: str, music: UploadFile = File(...)):
