@@ -31,6 +31,9 @@ class StoryboardRequest(ProduceRequest):
 class SceneEdit(BaseModel):
     visual_prompt: str = Field(min_length=5, max_length=4000)
 
+class TimelineUpdate(BaseModel):
+    durations: list[float]
+
 def split_script(script, count):
     parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
     if len(parts) <= count:
@@ -138,6 +141,18 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"updated","scene":data["scenes"][scene_id-1]}
 
+@app.patch("/api/projects/{job_id}/timeline")
+def update_timeline(job_id: str, update: TimelineUpdate):
+    folder, data = load_project(job_id)
+    if len(update.durations) != len(data["scenes"]):
+        raise HTTPException(400, "Provide one duration for each scene.")
+    if any(value < 1 or value > 30 for value in update.durations):
+        raise HTTPException(400, "Scene durations must be between 1 and 30 seconds.")
+    for scene, duration in zip(data["scenes"], update.durations):
+        scene["duration"] = round(float(duration), 1)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"saved","durations":[s["duration"] for s in data["scenes"]]}
+
 @app.post("/api/projects/{job_id}/music")
 async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     folder, data = load_project(job_id)
@@ -172,9 +187,10 @@ def render_storyboard(job_id: str):
     for i in range(1, len(scenes)+1):
         image = folder / f"scene_{i}.png"
         clip = folder / f"clip_{i}.mp4"
-        frames = 125
+        duration = float(scenes[i-1] and data["scenes"][i-1].get("duration", 5))
+        frames = max(25, int(duration * 25))
         zoom = f"zoompan=z='min(zoom+0.0008,1.08)':d={frames}:s={width}x{height}:fps=25"
-        p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",zoom,"-t","5","-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
+        p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",zoom,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
         if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-500:])
         clips.append(clip)
     concat=folder/"concat.txt"
@@ -197,6 +213,25 @@ def produce(req: ProduceRequest):
     # Backward-compatible legacy route; storyboard-first is the preferred workflow.
     result = create_storyboard(req)
     return render_storyboard(result["job_id"])
+
+@app.get("/download/{job_id}/subtitles")
+def download_subtitles(job_id: str):
+    folder, data = load_project(job_id)
+    elapsed = 0.0
+    rows = []
+    def stamp(seconds):
+        millis = int(round(seconds * 1000))
+        hours, millis = divmod(millis, 3600000)
+        minutes, millis = divmod(millis, 60000)
+        secs, millis = divmod(millis, 1000)
+        return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+    for index, scene in enumerate(data["scenes"], 1):
+        duration = float(scene.get("duration", 5))
+        rows.append(f"{index}\\n{stamp(elapsed)} --> {stamp(elapsed + duration)}\\n{scene['story_text']}\\n")
+        elapsed += duration
+    target = folder / "subtitles.srt"
+    target.write_text("\\n".join(rows), encoding="utf-8-sig")
+    return FileResponse(target, media_type="application/x-subrip", filename="SHORTVERSE-subtitles.srt")
 
 @app.get("/download/{job_id}")
 def download(job_id: str):
