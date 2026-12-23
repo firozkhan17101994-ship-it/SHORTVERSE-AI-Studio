@@ -22,6 +22,7 @@ class ProduceRequest(BaseModel):
     language: str = "Hindi"
     scene_count: int = Field(default=6, ge=4, le=8)
     aspect_ratio: str = "9:16"
+    character_description: str = Field(default="", max_length=2000)
 
 class StoryboardRequest(ProduceRequest):
     pass
@@ -30,7 +31,7 @@ class SceneEdit(BaseModel):
     visual_prompt: str = Field(min_length=5, max_length=4000)
 
 def split_script(script, count):
-    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\\s+|\\n+', script) if p.strip()]
+    parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
     if len(parts) <= count:
         return parts
     groups = [[] for _ in range(count)]
@@ -38,8 +39,10 @@ def split_script(script, count):
         groups[min(count - 1, i * count // len(parts))].append(part)
     return [" ".join(g) for g in groups if g]
 
-def get_character_anchor(script):
-    tokens = re.findall(r'\\b[A-Z][a-z]{2,}\\b', script)
+def get_character_anchor(script, character_description=""):
+    if character_description.strip():
+        return "USER-DEFINED CHARACTER BIBLE (follow consistently in every scene): " + character_description.strip()
+    tokens = re.findall(r'\b[A-Z][a-z]{2,}\b', script)
     names = list(dict.fromkeys(tokens))[:5]
     if names:
         return "Keep recurring story characters visually consistent; names: " + ", ".join(names)
@@ -94,7 +97,7 @@ def create_storyboard(req: StoryboardRequest):
     job_id = uuid.uuid4().hex
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=True)
-    anchor = get_character_anchor(req.script)
+    anchor = get_character_anchor(req.script, req.character_description)
     result = {"job_id":job_id,"language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"scenes":[],"status":"storyboard_ready"}
     try:
         for i, scene in enumerate(scenes, 1):
@@ -158,7 +161,7 @@ def render_storyboard(job_id: str):
         if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-500:])
         clips.append(clip)
     concat=folder/"concat.txt"
-    concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in clips))
+    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips))
     video=folder/"shortverse.mp4"
     p=subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)],capture_output=True,text=True)
     if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-500:])
