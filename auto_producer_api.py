@@ -34,6 +34,59 @@ class SceneEdit(BaseModel):
 class TimelineUpdate(BaseModel):
     durations: list[float]
 
+class TimelineClip(BaseModel):
+    clip_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    kind: str = Field(default="media", pattern=r"^(media|text|image|audio|video)$")
+    start: float = Field(ge=0, le=86400)
+    duration: float = Field(gt=0, le=3600)
+    source_in: float = Field(default=0, ge=0, le=86400)
+    source_out: float | None = Field(default=None, gt=0, le=86400)
+    scene_id: int | None = Field(default=None, ge=1)
+    content: str = Field(default="", max_length=10000)
+    asset: str = Field(default="", max_length=500)
+
+    @classmethod
+    def validate_source_range(cls, values):
+        return values
+
+
+class TimelineTrack(BaseModel):
+    track_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    track_type: str = Field(pattern=r"^(video|audio|text|overlay)$")
+    name: str = Field(min_length=1, max_length=80)
+    muted: bool = False
+    locked: bool = False
+    visible: bool = True
+    clips: list[TimelineClip] = Field(default_factory=list, max_length=500)
+
+
+class TimelineTracksUpdate(BaseModel):
+    tracks: list[TimelineTrack] = Field(max_length=32)
+
+
+def default_timeline_tracks(data):
+    scenes = data.get("scenes", [])
+    video_clips = []
+    text_clips = []
+    cursor = 0.0
+    for scene in scenes:
+        duration = float(scene.get("duration", 5))
+        scene_id = int(scene.get("id", 0))
+        video_clips.append({"clip_id": f"scene-video-{scene_id}", "kind": "image", "start": cursor,
+                            "duration": duration, "scene_id": scene_id,
+                            "asset": f"scene_{scene_id}.png"})
+        text_clips.append({"clip_id": f"scene-text-{scene_id}", "kind": "text", "start": cursor,
+                           "duration": duration, "scene_id": scene_id,
+                           "content": scene.get("subtitle_text", scene.get("story_text", ""))})
+        cursor += duration
+    return [
+        {"track_id": "video-main", "track_type": "video", "name": "Video 1", "clips": video_clips},
+        {"track_id": "audio-main", "track_type": "audio", "name": "Audio 1", "clips": []},
+        {"track_id": "text-main", "track_type": "text", "name": "Text 1", "clips": text_clips},
+        {"track_id": "overlay-main", "track_type": "overlay", "name": "Overlay 1", "clips": []},
+    ]
+
+
 class AudioSettingsUpdate(BaseModel):
     music_volume: float = Field(default=0.18, ge=0, le=1)
 
@@ -195,6 +248,40 @@ def update_timeline(job_id: str, update: TimelineUpdate):
         scene["duration"] = round(float(duration), 1)
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"saved","durations":[s["duration"] for s in data["scenes"]]}
+
+@app.get("/api/projects/{job_id}/timeline/tracks")
+def get_timeline_tracks(job_id: str):
+    folder, data = load_project(job_id)
+    tracks = data.get("timeline_tracks")
+    if not isinstance(tracks, list):
+        tracks = default_timeline_tracks(data)
+        data["timeline_tracks"] = tracks
+        (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"tracks": tracks, "track_count": len(tracks)}
+
+
+@app.put("/api/projects/{job_id}/timeline/tracks")
+def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
+    folder, data = load_project(job_id)
+    tracks = [track.model_dump() for track in update.tracks]
+    track_ids = [track["track_id"] for track in tracks]
+    if len(track_ids) != len(set(track_ids)):
+        raise HTTPException(400, "Track IDs must be unique.")
+    for track in tracks:
+        clip_ids = [clip["clip_id"] for clip in track["clips"]]
+        if len(clip_ids) != len(set(clip_ids)):
+            raise HTTPException(400, f"Clip IDs must be unique within track {track['track_id']}.")
+        scene_ids = {int(scene.get("id", 0)) for scene in data.get("scenes", [])}
+        for clip in track["clips"]:
+            if clip["scene_id"] is not None and clip["scene_id"] not in scene_ids:
+                raise HTTPException(400, f"Clip {clip['clip_id']} references an unknown scene.")
+            if clip["source_out"] is not None and clip["source_out"] <= clip["source_in"]:
+                raise HTTPException(400, f"Clip {clip['clip_id']} has an invalid source range.")
+    data["timeline_tracks"] = tracks
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "tracks": tracks, "track_count": len(tracks),
+            "clip_count": sum(len(track["clips"]) for track in tracks)}
+
 
 @app.post("/api/projects/{job_id}/reference-images")
 async def upload_character_reference(job_id: str, reference: UploadFile = File(...)):
