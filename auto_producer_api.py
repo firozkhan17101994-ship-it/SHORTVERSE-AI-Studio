@@ -34,6 +34,9 @@ class SceneEdit(BaseModel):
 class TimelineUpdate(BaseModel):
     durations: list[float]
 
+class AudioSettingsUpdate(BaseModel):
+    music_volume: float = Field(default=0.18, ge=0, le=1)
+
 def split_script(script, count):
     parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
     if len(parts) <= count:
@@ -240,6 +243,13 @@ async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":target.name,"message":"Background music saved for this project."}
 
+@app.patch("/api/projects/{job_id}/audio-settings")
+def update_audio_settings(job_id: str, update: AudioSettingsUpdate):
+    folder, data = load_project(job_id)
+    data["music_volume"] = round(float(update.music_volume), 2)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status":"saved","music_volume":data["music_volume"]}
+
 @app.post("/api/projects/{job_id}/scenes/{scene_id}/audio")
 async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = File(...)):
     folder, data = load_project(job_id)
@@ -310,7 +320,7 @@ def render_storyboard(job_id: str):
     music_path = folder / music_name if music_name else None
     if music_path and music_path.exists():
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-stream_loop","-1","-i",str(music_path),
-                   "-filter_complex","[1:a]volume=1.0[voice];[2:a]volume=0.18[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                   "-filter_complex","[1:a]volume=1.0[voice];[2:a]volume={data.get("music_volume", 0.18)}[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                    "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     else:
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
