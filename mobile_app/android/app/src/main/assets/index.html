@@ -24,7 +24,7 @@
    catch(e){statusEl.textContent='Could not save URL on this device. Please check app storage permission.';}
  };
  window.checkBackend=async function(){
-   const base=backendInput.value.trim().replace(/\\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
+   const base=backendInput.value.trim().replace(/\/$/,'') || (function(){try{return window.localStorage.getItem('shortverse_backend')||''}catch(e){return ''}})();
    if(!base){healthEl.textContent='Pehle backend URL save karo.';return;}
    healthEl.textContent='Backend check ho raha hai...';
    try{
