@@ -363,7 +363,6 @@ def get_timeline_render_plan(job_id: str):
                 "scene_id": clip.get("scene_id"),
                 "content": clip.get("content", ""), "asset": clip.get("asset", ""),
                 "asset_url": (f"/api/projects/{job_id}/timeline/assets/{Path(clip['asset']).name}" if clip.get("asset", "").startswith("timeline_assets/") else None),
-                              if clip.get("asset", "").startswith("timeline_assets/") else None),
             })
         planned_clips.sort(key=lambda item: (item["start"], item["clip_id"]))
         planned_tracks.append({
