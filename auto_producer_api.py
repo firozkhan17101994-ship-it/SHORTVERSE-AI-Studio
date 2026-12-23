@@ -399,6 +399,18 @@ def render_multitrack_timeline(job_id: str):
     input_index = 1
     overlay_index = 0
     assets = {item.get("filename") for item in data.get("timeline_assets", [])}
+    def validate_stream(source: Path, expected: str, clip_id: str):
+        try:
+            probe = subprocess.run(
+                [ffprobe, "-v", "error", "-show_entries", "stream=codec_type",
+                 "-of", "csv=p=0", str(source)],
+                capture_output=True, text=True, timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, f"Media inspection timed out for clip {clip_id}.")
+        stream_types = set(probe.stdout.splitlines()) if probe.returncode == 0 else set()
+        if expected not in stream_types:
+            raise HTTPException(400, f"{expected.title()} clip {clip_id} has no {expected} stream.")
     for track in plan["tracks"]:
         for clip in track["clips"]:
             kind = clip["kind"]
@@ -420,10 +432,7 @@ def render_multitrack_timeline(job_id: str):
                 if kind == "image" or source.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                     command += ["-loop", "1", "-t", str(clip["duration"]), "-i", str(source)]
                 else:
-                    probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(source)], capture_output=True, text=True, timeout=30)
-                    stream_types = set(probe.stdout.splitlines()) if probe.returncode == 0 else set()
-                    if "video" not in stream_types:
-                        raise HTTPException(400, f"Video clip {clip['clip_id']} has no video stream.")
+                    validate_stream(source, "video", clip["clip_id"])
                     command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
                 label = f"v{overlay_index}"
                 next_label = f"base{overlay_index + 1}"
@@ -447,10 +456,7 @@ def render_multitrack_timeline(job_id: str):
                 source = (folder / "timeline_assets" / filename).resolve()
                 if (folder / "timeline_assets").resolve() not in source.parents or not source.is_file():
                     raise HTTPException(404, f"Audio for clip {clip['clip_id']} is missing.")
-                probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(source)], capture_output=True, text=True, timeout=30)
-                stream_types = set(probe.stdout.splitlines()) if probe.returncode == 0 else set()
-                if "audio" not in stream_types:
-                    raise HTTPException(400, f"Audio clip {clip['clip_id']} has no audio stream.")
+                validate_stream(source, "audio", clip["clip_id"])
                 command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
                 label = f"a{len(audio_labels)}"
                 delay = int(round(clip["start"] * 1000))
@@ -479,6 +485,8 @@ def render_multitrack_timeline(job_id: str):
     else:
         command += ["-filter_complex", ";".join(video_filters), "-map", f"[{final_video}]", "-an"]
     output = folder / "multitrack_render.mp4"
+    if output.exists():
+        output.unlink()
     command += ["-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(output)]
     try:
