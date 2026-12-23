@@ -276,6 +276,23 @@ async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = Fil
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"uploaded","filename":filename,"message":"Recorded scene audio saved. It will replace TTS narration for this scene during render."}
 
+@app.delete("/api/projects/{job_id}/scenes/{scene_id}/audio")
+def remove_scene_audio(job_id: str, scene_id: int):
+    folder, data = load_project(job_id)
+    scene = next((s for s in data["scenes"] if int(s.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    audio_name = scene.get("audio_file")
+    if audio_name:
+        audio_path = (folder / audio_name).resolve()
+        allowed_dir = (folder / "scene_audio").resolve()
+        if allowed_dir in audio_path.parents and audio_path.exists():
+            audio_path.unlink()
+    scene.pop("audio_file", None)
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "removed", "message": "Recorded audio removed; standard TTS will be used for this scene."}
+
+
 class RenderSettings(BaseModel):
     quality: str = Field(default="720p", pattern="^(720p|1080p)$")
     subtitle_size: int = Field(default=24, ge=16, le=48)
