@@ -9,8 +9,8 @@
 <select id="aspectRatio"><option value="9:16" selected>Portrait 9:16 (Shorts/Reels)</option><option value="16:9">Landscape 16:9 (YouTube)</option></select>
 <select id="scenes"><option value="4">4 scenes</option><option value="5">5 scenes</option><option value="6">6 scenes</option><option value="7">7 scenes</option><option value="8" selected>8 scenes</option></select>
 <input id="backend" type="url" placeholder="Backend HTTPS URL" autocomplete="url">
-<button id="saveBackend" type="button" onclick="saveBackend()">Save backend</button><button id="checkBackend" type="button" onclick="checkBackend()" style="background:#273653">Check backend & AI images</button>
-<button id="generate" type="button" onclick="generateShort()">Generate Complete Short</button>
+<button id="saveBackend" type="button">Save backend</button><button id="checkBackend" type="button" style="background:#273653">Check backend & AI images</button>
+<button id="generate" type="button">Generate Complete Short</button>
 <p id="status" role="status">Enter your backend URL, then tap Save backend.</p><a id="download" hidden>Download MP4</a>
 <script>
 (function(){
@@ -50,5 +50,8 @@
      downloadEl.href=base+'/download/'+encodeURIComponent(data.job_id);downloadEl.hidden=false;
    }catch(error){statusEl.textContent='Generation error: '+error.message;}
  };
+ byId('saveBackend').addEventListener('click', function(){ window.saveBackend(); });
+ byId('checkBackend').addEventListener('click', function(){ window.checkBackend(); });
+ byId('generate').addEventListener('click', function(){ window.generateShort(); });
 })();
 </script></body></html>
