@@ -376,6 +376,122 @@ def get_timeline_render_plan(job_id: str):
             "render_engine": "timeline_plan_only"}
 
 
+@app.post("/api/projects/{job_id}/timeline/render")
+def render_multitrack_timeline(job_id: str, settings: RenderSettings = RenderSettings()):
+    folder, data = load_project(job_id)
+    if not shutil.which("ffmpeg"):
+        raise HTTPException(503, "FFmpeg is not installed on this host.")
+    plan = get_timeline_render_plan(job_id)
+    if not plan["clip_count"] or plan["duration"] <= 0:
+        raise HTTPException(400, "Add at least one visible timeline clip before rendering.")
+    width, height = ((720, 1280) if data.get("aspect_ratio") == "9:16" else (1280, 720))
+    if settings.quality == "1080p":
+        width, height = ((1080, 1920) if data.get("aspect_ratio") == "9:16" else (1920, 1080))
+    duration = min(float(plan["duration"]), 3600.0)
+    command = ["ffmpeg", "-y", "-f", "lavfi", "-i",
+               f"color=c=black:s={width}x{height}:r=25:d={duration}"]
+    video_filters = ["[0:v]format=yuv420p[base0]"]
+    current_video = "base0"
+    audio_labels = []
+    input_index = 1
+    overlay_index = 0
+    assets = {item.get("filename") for item in data.get("timeline_assets", [])}
+    for track in plan["tracks"]:
+        for clip in track["clips"]:
+            kind = clip["kind"]
+            if kind in ("video", "image"):
+                asset = clip.get("asset", "")
+                if asset.startswith("timeline_assets/"):
+                    filename = Path(asset).name
+                    if filename not in assets:
+                        raise HTTPException(400, f"Clip {clip['clip_id']} references an unregistered asset.")
+                    source = (folder / "timeline_assets" / filename).resolve()
+                    if (folder / "timeline_assets").resolve() not in source.parents or not source.is_file():
+                        raise HTTPException(404, f"Media for clip {clip['clip_id']} is missing.")
+                elif re.fullmatch(r"scene_[0-9]+\.png", asset):
+                    source = (folder / asset).resolve()
+                    if folder.resolve() not in source.parents or not source.is_file():
+                        raise HTTPException(404, f"Scene image for clip {clip['clip_id']} is missing.")
+                else:
+                    raise HTTPException(400, f"Clip {clip['clip_id']} has no supported video or image asset.")
+                if kind == "image" or source.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                    command += ["-loop", "1", "-t", str(clip["duration"]), "-i", str(source)]
+                else:
+                    command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
+                label = f"v{overlay_index}"
+                next_label = f"base{overlay_index + 1}"
+                start = clip["start"]
+                end = clip["end"]
+                video_filters.append(
+                    f"[{input_index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS+{start}/TB[{label}]"
+                )
+                video_filters.append(
+                    f"[{current_video}][{label}]overlay=0:0:enable='between(t,{start},{end})'[{next_label}]"
+                )
+                current_video = next_label
+                input_index += 1
+                overlay_index += 1
+            elif kind == "audio":
+                asset = clip.get("asset", "")
+                filename = Path(asset).name
+                if not asset.startswith("timeline_assets/") or filename not in assets:
+                    raise HTTPException(400, f"Audio clip {clip['clip_id']} needs an uploaded project asset.")
+                source = (folder / "timeline_assets" / filename).resolve()
+                if (folder / "timeline_assets").resolve() not in source.parents or not source.is_file():
+                    raise HTTPException(404, f"Audio for clip {clip['clip_id']} is missing.")
+                command += ["-ss", str(clip["source_in"]), "-t", str(clip["duration"]), "-i", str(source)]
+                label = f"a{len(audio_labels)}"
+                delay = int(round(clip["start"] * 1000))
+                video_filters.append(f"[{input_index}:a]asetpts=PTS-STARTPTS,adelay={delay}|{delay},apad,atrim=0:{duration}[{label}]")
+                audio_labels.append(f"[{label}]")
+                input_index += 1
+            elif kind == "text":
+                if clip["content"].strip():
+                    text_file = folder / f"timeline_text_{uuid.uuid4().hex}.txt"
+                    text_file.write_text(clip["content"], encoding="utf-8")
+                    label = f"text{overlay_index + 1}"
+                    next_label = f"base{overlay_index + 1}"
+                    start, end = clip["start"], clip["end"]
+                    video_filters.append(
+                        f"[{current_video}]drawtext=textfile='{text_file.as_posix()}':"
+                        f"fontcolor=white:fontsize=36:borderw=2:bordercolor=black:"
+                        f"x=(w-text_w)/2:y=h-text_h-80:enable='between(t,{start},{end})'[{next_label}]"
+                    )
+                    current_video = next_label
+                    overlay_index += 1
+    final_video = current_video
+    if audio_labels:
+        mixed = "[mixed_audio]"
+        video_filters.append("".join(audio_labels) + f"amix=inputs={len(audio_labels)}:duration=longest:normalize=0{mixed}")
+        command += ["-filter_complex", ";".join(video_filters), "-map", f"[{final_video}]", "-map", mixed]
+    else:
+        command += ["-filter_complex", ";".join(video_filters), "-map", f"[{final_video}]", "-an"]
+    output = folder / "multitrack_render.mp4"
+    command += ["-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(output)]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "Multitrack render exceeded the 30-minute limit.")
+    if result.returncode or not output.is_file() or output.stat().st_size == 0:
+        raise HTTPException(500, "Multitrack render failed: " + (result.stderr or "")[-1200:])
+    return {"status": "rendered", "filename": output.name, "duration": duration,
+            "track_count": plan["track_count"], "clip_count": plan["clip_count"],
+            "download_url": f"/api/projects/{job_id}/rendered/multitrack_render.mp4"}
+
+
+@app.get("/api/projects/{job_id}/rendered/{filename}")
+def download_project_render(job_id: str, filename: str):
+    folder, _ = load_project(job_id)
+    if filename != "multitrack_render.mp4":
+        raise HTTPException(404, "Render not found.")
+    target = (folder / filename).resolve()
+    if folder.resolve() not in target.parents or not target.is_file():
+        raise HTTPException(404, "Render file not found.")
+    return FileResponse(target, media_type="video/mp4", filename=filename)
+
+
 @app.post("/api/projects/{job_id}/reference-images")
 async def upload_character_reference(job_id: str, reference: UploadFile = File(...)):
     folder, data = load_project(job_id)
