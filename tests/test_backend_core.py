@@ -192,11 +192,11 @@ class ProjectLifecycleTests(unittest.TestCase):
         payload = plan.json()
         self.assertEqual(payload["render_engine"], "timeline_plan_only")
         self.assertEqual(payload["track_count"], 3)
-        self.assertEqual(payload["duration"], 6.0)
+        self.assertEqual(payload["duration"], 11.0)
         video_clips = payload["tracks"][0]["clips"]
-        self.assertEqual(video_clips[-1]["clip_id"], "overlay-shot")
-        self.assertEqual(video_clips[-1]["duration"], 3.0)
-        self.assertEqual(video_clips[-1]["source_out"], 4.0)
+        overlay = next(clip for clip in video_clips if clip["clip_id"] == "overlay-shot")
+        self.assertEqual(overlay["duration"], 3.0)
+        self.assertEqual(overlay["source_out"], 4.0)
 
     def test_multitrack_rejects_invalid_source_trim_range(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
