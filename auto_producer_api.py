@@ -102,7 +102,7 @@ def create_storyboard(req: StoryboardRequest):
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=True)
     anchor = get_character_anchor(req.script, req.character_description)
-    result = {"job_id":job_id,"language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"scenes":[],"status":"storyboard_ready"}
+    result = {"job_id":job_id,"project_name":"Untitled Project","language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"scenes":[],"status":"storyboard_ready"}
     try:
         for i, scene in enumerate(scenes, 1):
             prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
@@ -361,3 +361,23 @@ def delete_scene(job_id: str, scene_id: int):
         image.unlink()
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status": "deleted", "scene_id": scene_id}
+
+
+class ProjectRename(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+@app.patch("/api/projects/{job_id}/name")
+def rename_project(job_id: str, update: ProjectRename):
+    folder, data = load_project(job_id)
+    name = re.sub(r"\\s+", " ", update.name).strip()
+    if not name:
+        raise HTTPException(400, "Project name cannot be empty.")
+    data["project_name"] = name
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "renamed", "project_name": name}
+
+@app.delete("/api/projects/{job_id}")
+def delete_project(job_id: str):
+    folder, data = load_project(job_id)
+    shutil.rmtree(folder)
+    return {"status": "deleted", "job_id": job_id}
