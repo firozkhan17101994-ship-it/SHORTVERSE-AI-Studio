@@ -227,10 +227,10 @@ def download_subtitles(job_id: str):
         return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
     for index, scene in enumerate(data["scenes"], 1):
         duration = float(scene.get("duration", 5))
-        rows.append(f"{index}\\n{stamp(elapsed)} --> {stamp(elapsed + duration)}\\n{scene['story_text']}\\n")
+        rows.append(f"{index}\n{stamp(elapsed)} --> {stamp(elapsed + duration)}\n{scene['story_text']}\n")
         elapsed += duration
     target = folder / "subtitles.srt"
-    target.write_text("\\n".join(rows), encoding="utf-8-sig")
+    target.write_text("\n".join(rows), encoding="utf-8-sig")
     return FileResponse(target, media_type="application/x-subrip", filename="SHORTVERSE-subtitles.srt")
 
 @app.get("/download/{job_id}")
