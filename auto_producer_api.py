@@ -48,6 +48,8 @@ class TimelineClip(BaseModel):
     fade_in: float = Field(default=0, ge=0, le=30)
     fade_out: float = Field(default=0, ge=0, le=30)
     text_animation: str = Field(default="none", pattern=r"^(none|fade|slide_up)$")
+    video_transition: str = Field(default="cut", pattern=r"^(cut|fade)$")
+    transition_duration: float = Field(default=0.4, ge=0.1, le=3)
 
     @classmethod
     def validate_source_range(cls, values):
@@ -375,6 +377,8 @@ def get_timeline_render_plan(job_id: str):
                 "fade_in": min(float(clip.get("fade_in", 0)), duration),
                 "fade_out": min(float(clip.get("fade_out", 0)), duration),
                 "text_animation": clip.get("text_animation", "none"),
+                "video_transition": clip.get("video_transition", "cut"),
+                "transition_duration": min(float(clip.get("transition_duration", 0.4)), duration),
                 "asset_url": (f"/api/projects/{job_id}/timeline/assets/{Path(clip['asset']).name}" if clip.get("asset", "").startswith("timeline_assets/") else None),
             })
         planned_clips.sort(key=lambda item: (item["start"], item["clip_id"]))
@@ -456,10 +460,19 @@ def render_multitrack_timeline(job_id: str):
                 next_label = f"base{overlay_index + 1}"
                 start = clip["start"]
                 end = clip["end"]
-                video_filters.append(
+                video_chain = (
                     f"[{input_index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
-                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS+{start}/TB[{label}]"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
                 )
+                if clip.get("video_transition") == "fade":
+                    fade_duration = min(clip["transition_duration"], clip["duration"] / 2)
+                    fade_out_start = max(0, clip["duration"] - fade_duration)
+                    video_chain += (
+                        f",format=rgba,fade=t=in:st=0:d={fade_duration}:alpha=1"
+                        f",fade=t=out:st={fade_out_start}:d={fade_duration}:alpha=1"
+                    )
+                video_chain += f",setpts=PTS-STARTPTS+{start}/TB[{label}]"
+                video_filters.append(video_chain)
                 video_filters.append(
                     f"[{current_video}][{label}]overlay=0:0:enable='between(t,{start},{end})'[{next_label}]"
                 )
