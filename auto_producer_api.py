@@ -166,7 +166,7 @@ def apply_character_bible(prompt, character_description, speaker=""):
 
 def character_details_for_scene(character_description, scene_text):
     """Return named character entries explicitly mentioned in this scene."""
-    description = (character_description or "").strip()
+    description = (character_description or "").strip().replace("\\n", "\n")
     if not description:
         return ""
     entries = []
