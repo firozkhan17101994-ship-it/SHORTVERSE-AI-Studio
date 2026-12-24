@@ -39,6 +39,14 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("waveformUrl", html)
         self.assertIn("waveContext.fillStyle='#60a5fa'", html)
 
+    def test_timeline_waveform_is_cached_and_uses_trim_range(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("const waveformPeaksCache=new Map()", html)
+        self.assertIn("waveformPeaksCache.get(waveformUrl)", html)
+        self.assertIn("waveformPeaksCache.set(waveformUrl,waveformTask)", html)
+        self.assertIn("Number(clip.source_in)", html)
+        self.assertIn("Number(clip.source_out)", html)
+
     def test_audio_preview_decodes_and_draws_waveform(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("Audio waveform preview", html)
