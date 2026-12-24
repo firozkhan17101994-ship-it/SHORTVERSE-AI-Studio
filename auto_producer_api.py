@@ -202,7 +202,7 @@ def apply_character_profiles(prompt, profiles, scene_text):
     selected = []
     for profile in profiles or []:
         name = str(profile.get("name", "")).strip()
-        if not name or not re.search(r"(?<!\\w)" + re.escape(name) + r"(?!\\w)", scene, flags=re.IGNORECASE):
+        if not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", scene, flags=re.IGNORECASE):
             continue
         details = [
             f"age: {profile.get('age', '').strip()}" if profile.get("age", "").strip() else "",
