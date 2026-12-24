@@ -495,7 +495,8 @@ def render_multitrack_timeline(job_id: str):
                     next_label = f"base{overlay_index + 1}"
                     start, end = clip["start"], clip["end"]
                     animation = clip.get("text_animation", "none")
-                    alpha = f":alpha='if(lt(t,{start}+0.4),max(0,(t-{start})/0.4),1)'" if animation == "fade" else ""
+                    alpha = (f":alpha='if(lt(t,{start}+0.4),max(0,(t-{start})/0.4),if(gt(t,{end}-0.4),max(0,({end}-t)/0.4),1))'"
+                             if animation == "fade" else "")
                     y_expr = (f"h-text_h-80+if(lt(t,{start}+0.4),(1-(t-{start})/0.4)*45,0)"
                               if animation == "slide_up" else "h-text_h-80")
                     video_filters.append(
