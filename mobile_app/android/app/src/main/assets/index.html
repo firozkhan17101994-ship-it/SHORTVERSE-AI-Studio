@@ -140,7 +140,9 @@ window.addEventListener('keydown',event=>{
  else if(key==='y'){event.preventDefault();redoTimeline()}
 });
 function renderMultitrack(){
- const host=$('multitrackLanes');if(!host)return;host.innerHTML='';
+ const host=$('multitrackLanes');if(!host)return;
+ if(!host.dataset.recoveryBound){['change','pointerup','pointercancel','drop'].forEach(type=>host.addEventListener(type,()=>saveTimelineRecoveryDraft()));host.dataset.recoveryBound='true'}
+ host.innerHTML='';
  if(!projectId){host.textContent='Generate or open a project first.';return}
  timelineTracks.forEach((track,trackIndex)=>{
   const lane=document.createElement('div');lane.className='scene';lane.style.margin='10px 0';
