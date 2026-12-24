@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                return !"file".equals(uri.getScheme()) || !"android_asset".equals(uri.getHost());
+                return !"file".equals(uri.getScheme()) || uri.getPath() == null || !uri.getPath().startsWith("/android_asset/");
             }
         });
         webView.addJavascriptInterface(new Object() {
