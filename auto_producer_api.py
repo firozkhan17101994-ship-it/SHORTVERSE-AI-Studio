@@ -28,7 +28,7 @@ ACCESS_KEY = os.getenv("SHORTVERSE_ACCESS_KEY", "").strip()
 async def optional_access_key_guard(request, call_next):
     """Protect project APIs when an owner-configured access key is enabled."""
     path = request.url.path
-    public_path = path in ("/", "/health") or path == "/app" or path.startswith("/app/")
+    public_path = path in ("/", "/health") or path == "/app" or path.startswith("/app/") or path.startswith("/api/video/input/")
     if ACCESS_KEY and not public_path and request.method != "OPTIONS":
         supplied = request.headers.get("x-shortverse-key", "")
         if not hmac.compare_digest(supplied.encode("utf-8"), ACCESS_KEY.encode("utf-8")):
@@ -372,7 +372,8 @@ def list_free_video_models():
             "aspect_ratios": item.get("aspect_ratios") or [],
             "min_duration": item.get("min_duration"),
             "max_duration": item.get("max_duration"),
-            "allowed_durations": item.get("allowed_durations") or []
+            "allowed_durations": item.get("allowed_durations") or [],
+            "video_capabilities": item.get("video_capabilities") or item.get("videoCapabilities") or {}
         })
     return {"models": safe, "free_only": True, "count": len(safe)}
 
@@ -448,6 +449,10 @@ def run_ai_video_job(job_id: str, request_data: dict):
     finally:
         folder.mkdir(parents=True, exist_ok=True)
         state_file.write_text(json.dumps(state), encoding="utf-8")
+        token = request_data.get("input_token")
+        if token and re.fullmatch(r"[a-f0-9]{32}", token):
+            for source in VIDEO_INPUTS.glob(token + ".*"):
+                source.unlink(missing_ok=True)
 
 @app.post("/api/video/generate")
 def start_ai_video_generation(request: VideoGenerationRequest, background_tasks: BackgroundTasks):
