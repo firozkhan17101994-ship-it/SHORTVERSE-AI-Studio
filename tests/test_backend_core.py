@@ -1314,6 +1314,38 @@ class ProjectLifecycleTests(unittest.TestCase):
             allowed = self.client.get("/api/projects", headers={"X-Shortverse-Key": "test-secret"})
             self.assertEqual(allowed.status_code, 200)
 
+    def test_scene_image_upload_validates_and_replaces_scene_image(self):
+        from io import BytesIO
+        from PIL import Image
+        buffer = BytesIO()
+        Image.new("RGB", (128, 128), "navy").save(buffer, format="PNG")
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/scenes/1/image",
+            files={"image": ("scene.png", buffer.getvalue(), "image/png")},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "uploaded")
+        image_path = self.out / self.job_id / "scene_1.png"
+        self.assertTrue(image_path.is_file())
+        with Image.open(image_path) as saved:
+            self.assertEqual(saved.size, (128, 128))
+        data = json.loads((self.out / self.job_id / "storyboard.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["scenes"][0]["status"], "uploaded")
+
+    def test_scene_image_upload_rejects_invalid_image_bytes(self):
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/scenes/1/image",
+            files={"image": ("scene.png", b"not an image", "image/png")},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_scene_image_upload_rejects_unsupported_extension(self):
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/scenes/1/image",
+            files={"image": ("scene.svg", b"<svg/>", "image/svg+xml")},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
