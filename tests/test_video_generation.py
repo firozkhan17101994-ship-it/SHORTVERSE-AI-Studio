@@ -90,11 +90,12 @@ class VideoGenerationTests(unittest.TestCase):
                 return {"id": provider_job_id, "status": "pending" if self.poll_count == 1 else "succeeded"}
 
         result_response = FakeVideoResponse(mp4)
+        status_response = JobStatusResponse()
         def provider_get(url, **kwargs):
             if url.endswith("/video/A%20cinematic%20sunrise%20over%20mountains"):
                 return AsyncSubmitResponse()
             if url.endswith("/v1/jobs/" + provider_job_id):
-                return JobStatusResponse()
+                return status_response
             if url.endswith("/v1/jobs/" + provider_job_id + "/result"):
                 return result_response
             raise AssertionError("Unexpected provider URL: " + url)
