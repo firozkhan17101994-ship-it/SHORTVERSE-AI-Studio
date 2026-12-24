@@ -418,6 +418,10 @@ class ProjectLifecycleTests(unittest.TestCase):
             "clip_id": "caption", "kind": "text", "start": 0.5, "duration": 1,
             "source_in": 0, "source_out": None, "scene_id": None, "content": "SHORTVERSE TEST", "asset": "",
             "text_animation": "fade"
+        }, {
+            "clip_id": "caption-slide", "kind": "text", "start": 0.6, "duration": 0.8,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "SLIDE UP TEST",
+            "asset": "", "text_animation": "slide_up"
         }]
         saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         self.assertEqual(saved.status_code, 200, saved.text)
