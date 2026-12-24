@@ -413,7 +413,11 @@ class ProjectLifecycleTests(unittest.TestCase):
         tracks[3]["clips"] = [{
             "clip_id": "overlay-blue", "kind": "video", "start": 1, "duration": 1,
             "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": uploads[1],
-            "video_transition": "fade", "transition_duration": 0.3
+            "video_transition": "fade", "transition_duration": 0.3,
+            "keyframes": [
+                {"time": 0, "x": 0.5, "y": 0.5, "scale": 0.8, "opacity": 0.4},
+                {"time": 1, "x": 0.7, "y": 0.5, "scale": 1.0, "opacity": 1.0}
+            ]
         }]
         tracks[2]["clips"] = [{
             "clip_id": "caption", "kind": "text", "start": 0.5, "duration": 1,
