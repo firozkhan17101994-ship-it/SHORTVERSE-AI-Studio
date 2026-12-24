@@ -119,6 +119,8 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual([s["id"] for s in project["scenes"]], [1, 3])
 
     def test_json_and_zip_backup_restore(self):
+        rights = self.client.put(f"/api/projects/{self.job_id}/rights-notes", json={"notes": "Licensed music source: example licence record."})
+        self.assertEqual(rights.status_code, 200, rights.text)
         exported = self.client.get(f"/api/projects/{self.job_id}/export")
         self.assertEqual(exported.status_code, 200)
         archive = self.client.get(f"/api/projects/{self.job_id}/export-archive")
@@ -132,6 +134,9 @@ class ProjectLifecycleTests(unittest.TestCase):
         restored_project = self.client.get(f"/api/projects/{restored_id}")
         self.assertEqual(restored_project.status_code, 200)
         self.assertEqual(restored_project.json()["project_name"], "Test Project")
+        restored_rights = self.client.get(f"/api/projects/{restored_id}/rights-notes")
+        self.assertEqual(restored_rights.status_code, 200, restored_rights.text)
+        self.assertEqual(restored_rights.json()["notes"], "Licensed music source: example licence record.")
 
     def test_srt_export_contains_real_line_breaks_and_sequential_timing(self):
         response = self.client.get(f"/download/{self.job_id}/subtitles")
