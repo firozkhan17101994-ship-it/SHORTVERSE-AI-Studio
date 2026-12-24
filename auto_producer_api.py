@@ -135,14 +135,46 @@ def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
         raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
     url = "https://gen.pollinations.ai/image/" + quote(prompt, safe="")
-    response = requests.get(url, params={"model": IMAGE_MODEL, "width": width, "height": height},
-        headers={"Authorization": "Bearer " + POLLINATIONS_KEY}, timeout=(20, 180))
-    response.raise_for_status()
-    if not response.headers.get("content-type", "").startswith("image/"):
+    params = {"model": IMAGE_MODEL, "width": width, "height": height}
+    headers = {"Authorization": "Bearer " + POLLINATIONS_KEY}
+    last_error = None
+    response = None
+    for attempt in range(3):
+        try:
+            candidate = requests.get(url, params=params, headers=headers, timeout=(20, 180))
+            if candidate.status_code == 429 or candidate.status_code in (500, 502, 503, 504):
+                last_error = RuntimeError(f"Image provider temporarily unavailable (HTTP {candidate.status_code}).")
+                if attempt < 2:
+                    time.sleep(1 + attempt * 2)
+                    continue
+                raise last_error
+            candidate.raise_for_status()
+            response = candidate
+            break
+        except requests.RequestException as exc:
+            last_error = exc
+            if attempt < 2:
+                time.sleep(1 + attempt * 2)
+                continue
+            raise RuntimeError(f"Image provider request failed after 3 attempts: {exc}") from exc
+    if response is None:
+        raise RuntimeError(f"Image provider request failed: {last_error}")
+    if not response.headers.get("content-type", "").lower().startswith("image/"):
         raise RuntimeError("Image provider did not return an image.")
-    target.write_bytes(response.content)
-    if target.stat().st_size < 5000:
+    payload = response.content
+    if len(payload) < 5000:
         raise RuntimeError("Generated image file was unexpectedly small.")
+    # Validate the actual bytes before replacing any existing scene image.
+    from io import BytesIO
+    try:
+        with Image.open(BytesIO(payload)) as generated:
+            generated.verify()
+    except Exception as exc:
+        raise RuntimeError(f"Image provider returned an invalid image file: {exc}") from exc
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_bytes(payload)
+    temporary.replace(target)
 
 def load_project(job_id):
     if not re.fullmatch(r"[a-f0-9]{32}", str(job_id)):
