@@ -166,6 +166,15 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["status"], "failed")
 
 
+    def test_request_schema_accepts_provider_supported_clips_over_ten_seconds(self):
+        request = api.VideoGenerationRequest(
+            prompt="A cinematic sunrise over mountains",
+            model="publisher/free-video",
+            duration=15,
+            aspect_ratio="16:9",
+        )
+        self.assertEqual(request.duration, 15)
+
     def test_provider_video_response_limit_matches_documented_20_mb_cap(self):
         self.assertEqual(api.MAX_VIDEO_BYTES, 20 * 1024 * 1024)
 
