@@ -232,6 +232,38 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_timeline_render_plan_preserves_keyframe_easing(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "ease-in-out", "kind": "image", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframe_easing": "ease_in_out",
+            "keyframes": [
+                {"time": 0, "x": 0.2, "y": 0.5, "scale": 1, "opacity": 1},
+                {"time": 2, "x": 0.8, "y": 0.5, "scale": 1.5, "opacity": 1},
+            ],
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        plan = self.client.get(f"/api/projects/{self.job_id}/timeline/render-plan").json()
+        clip = plan["tracks"][0]["clips"][0]
+        self.assertEqual(clip["keyframe_easing"], "ease_in_out")
+        self.assertEqual(len(clip["keyframes"]), 2)
+
+    def test_timeline_rejects_invalid_keyframe_easing(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "invalid-easing", "kind": "image", "start": 0, "duration": 1,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframe_easing": "bounce",
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 422)
+
     def test_timeline_rejects_out_of_range_keyframe_opacity(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"] = [{
