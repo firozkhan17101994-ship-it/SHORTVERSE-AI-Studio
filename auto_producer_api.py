@@ -336,7 +336,7 @@ def health():
             "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":bool(POLLINATIONS_KEY),"ai_video_mode":"free-models-only"}
 
 
-MAX_VIDEO_BYTES = 20 * 1024 * 1024  # Pollinations media response limit
+MAX_VIDEO_BYTES = 300 * 1024 * 1024  # Pollinations media response limit
 VIDEO_OUT = OUT / "video_jobs"
 VIDEO_OUT.mkdir(parents=True, exist_ok=True)
 VIDEO_INPUTS = VIDEO_OUT / "inputs"
@@ -388,7 +388,7 @@ def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytes
             continue
         total += len(chunk)
         if total > limit:
-            raise RuntimeError("Generated video exceeds the 20 MB provider response limit.")
+            raise RuntimeError("Generated video exceeds the 300 MB provider response limit.")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -442,7 +442,7 @@ def run_ai_video_job(job_id: str, request_data: dict):
         if "json" in content_type or payload[:1] in (b"{", b"["):
             try:
                 import base64
-                body = response.json()
+                body = json.loads(payload.decode("utf-8"))
                 items = body if isinstance(body, list) else body.get("data", [])
                 item = items[0] if items and isinstance(items[0], dict) else body
                 encoded = item.get("b64_json") or item.get("base64")
