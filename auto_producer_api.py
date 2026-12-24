@@ -482,9 +482,34 @@ def render_multitrack_timeline(job_id: str):
                         f",fade=t=out:st={fade_out_start}:d={fade_duration}:alpha=1"
                     )
                 video_chain += f",setpts=PTS-STARTPTS+{start}/TB[{label}]"
-                video_filters.append(video_chain)
+                keyframes = clip.get("keyframes", [])
+                def keyframe_expr(field, default):
+                    if not keyframes:
+                        return str(default)
+                    frames = sorted(keyframes, key=lambda frame: frame["time"])
+                    expression = str(frames[-1][field])
+                    for left, right in reversed(list(zip(frames, frames[1:]))):
+                        t0 = max(0.0, min(float(left["time"]), float(clip["duration"])))
+                        t1 = max(0.0, min(float(right["time"]), float(clip["duration"])))
+                        if t1 <= t0:
+                            continue
+                        v0, v1 = float(left[field]), float(right[field])
+                        interpolated = f"({v0}+({v1}-{v0})*(t-{t0})/{t1-t0})"
+                        expression = f"if(lt(t,{t1}),{interpolated},{expression})"
+                    first = frames[0]
+                    expression = f"if(lt(t,{first['time']}),{first[field]},{expression})"
+                    return expression
+                scale_expr = keyframe_expr("scale", 1.0)
+                x_expr = f"(W-w)*{keyframe_expr('x', 0.5)}"
+                y_expr = f"(H-h)*{keyframe_expr('y', 0.5)}"
+                opacity_expr = keyframe_expr("opacity", 1.0)
                 video_filters.append(
-                    f"[{current_video}][{label}]overlay=0:0:enable='between(t,{start},{end})'[{next_label}]"
+                    f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
+                    f"format=rgba,colorchannelmixer=aa='{opacity_expr}'[{label}_kf]"
+                )
+                video_filters.append(
+                    f"[{current_video}][{label}_kf]overlay=x='{x_expr}':y='{y_expr}':"
+                    f"enable='between(t,{start},{end})'[{next_label}]"
                 )
                 current_video = next_label
                 input_index += 1
