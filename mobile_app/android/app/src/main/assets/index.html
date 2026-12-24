@@ -94,6 +94,58 @@ body{max-width:1180px;padding:10px 14px 104px;background:radial-gradient(ellipse
  .homePanel{padding:5px!important}
  .quickAction{font-size:7px!important}
 }
+
+/* User-approved home reference: enforce the supplied compact dashboard on phone widths */
+@media(max-width:650px){
+ body{max-width:none!important;padding:8px 10px 100px!important}
+ .appHeader{display:grid!important;grid-template-columns:34px minmax(0,1fr) auto 34px!important;gap:5px!important}
+ .appHeader .brandWrap{min-width:0!important;text-align:center!important}
+ .appHeader .brand{justify-content:center!important;flex-wrap:nowrap!important;white-space:nowrap!important;font-size:clamp(12px,4.1vw,19px)!important}
+ .appHeader .brandLogo{width:34px!important;height:34px!important;flex:0 0 34px!important}
+ .appHeader .brand em{font-size:clamp(11px,3.5vw,17px)!important}
+ .appHeader .brandTagline{display:block!important;text-align:center!important;font-size:7px!important;margin:2px 0 0!important}
+ .appHeader .proPill{font-size:9px!important;padding:5px 6px!important}
+ .appHeader .menuLink,.appHeader .profileLink{width:32px!important;height:34px!important;font-size:18px!important}
+ .hero{min-height:190px!important;padding:13px 12px!important}
+ .heroCopy{max-width:62%!important}
+ .heroCopy h2{font-size:clamp(22px,6vw,31px)!important}
+ .heroCopy .sub{font-size:11px!important}
+ .heroArt{width:47%!important;min-height:190px!important}
+ .homeTools{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important;margin:12px 0 15px!important}
+ .homeTools .toolTile{min-width:0!important;min-height:88px!important;padding:5px 2px!important;gap:4px!important;border-radius:11px!important}
+ .homeTools .toolIcon{font-size:22px!important}
+ .homeTools .toolTile strong{font-size:clamp(7px,2.2vw,10px)!important;line-height:1.15!important}
+ .homeTools .toolTile small{font-size:clamp(6px,1.8vw,8px)!important;line-height:1.1!important}
+ .homeDashboard{display:grid!important;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)!important;gap:7px!important;align-items:start!important}
+ .homeDashboard .projectsPanel{grid-column:1!important;grid-row:1!important}
+ .homeDashboard .quickPanel{grid-column:2!important;grid-row:1 / span 2!important}
+ .homeDashboard .storagePanel{grid-column:1!important;grid-row:2!important}
+ .homePanel{min-width:0!important;padding:7px!important;border-radius:12px!important}
+ .homeDashboard .sectionHeading h2{font-size:clamp(10px,3vw,13px)!important;margin:2px 0 7px!important}
+ .homeDashboard .sectionHeading a{font-size:8px!important}
+ .homeDashboard .projectActions{gap:3px!important;margin-bottom:5px!important}
+ .homeDashboard .projectActions button{font-size:8px!important;padding:4px 5px!important;min-height:27px!important}
+ .homeDashboard .projectGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+ .homeDashboard .projectGrid .projectCard:nth-child(n+3){display:none!important}
+ .homeDashboard .projectCover{height:54px!important}
+ .homeDashboard .projectCardInfo{font-size:8px!important;padding:4px 4px 0!important}
+ .homeDashboard .projectCardInfo strong{font-size:8px!important}
+ .homeDashboard .projectCard .row{padding:0 3px 4px!important}
+ .homeDashboard .projectCard .row button{font-size:7px!important;padding:3px!important;min-height:23px!important}
+ .homeDashboard .quickAction{display:flex!important;gap:4px!important;padding:7px 4px!important;margin:5px 0!important;font-size:clamp(7px,2vw,9px)!important;line-height:1.15!important;border-radius:8px!important}
+ .homeDashboard .quickAction span{font-size:14px!important}
+ .homeDashboard .storageHeading{gap:4px!important;flex-wrap:wrap!important}
+ .homeDashboard .storageHeading span{font-size:16px!important}
+ .homeDashboard .storageHeading strong{font-size:9px!important}
+ .homeDashboard .storageHeading small{font-size:7px!important;margin-left:0!important}
+ .homeDashboard .storageNote{font-size:7px!important;margin:4px 0 0 20px!important}
+ .bottomNav{width:100%!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}
+}
+@media(max-width:360px){
+ .homeDashboard{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)!important}
+ .homeDashboard .projectGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .homeDashboard .quickAction{font-size:7px!important}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader" id="homeTop">
   <a class="menuLink" href="#projectLibrary" aria-label="Projects">☰</a>
@@ -134,7 +186,7 @@ body{max-width:1180px;padding:10px 14px 104px;background:radial-gradient(ellipse
     <a class="quickAction purple" href="#editorWorkspace"><span>⚙</span>Auto Edit &amp; Render</a>
   </aside>
   <section class="homePanel storagePanel">
-    <div class="storageHeading"><span>☁</span><strong>Project Storage</strong><small>Local / server storage</small></div>
+    <div class="storageHeading"><span>☁</span><strong>Storage</strong><small>Local / server storage</small></div>
     <div class="storageNote">Your saved projects and media are managed by the connected backend.</div>
   </section>
 </div>
