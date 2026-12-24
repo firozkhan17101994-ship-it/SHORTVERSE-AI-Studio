@@ -91,6 +91,7 @@ from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import auto_producer_api
+from PIL import Image
 
 
 class ProjectLifecycleTests(unittest.TestCase):
@@ -475,6 +476,44 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(response.json()["duration"], 11.0)
         self.assertTrue((folder / "shortverse.mp4").is_file())
         self.assertTrue(any(command[0] == "/usr/bin/ffprobe" for command in commands))
+
+    def test_real_storyboard_render_produces_valid_portrait_mp4_with_audio(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real storyboard integration test.")
+        folder = self.out / self.job_id
+        audio_source = folder / "voice_fixture.wav"
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+            "-c:a", "pcm_s16le", str(audio_source)
+        ], check=True, capture_output=True, timeout=60)
+        data_path = folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        for scene in data["scenes"]:
+            scene["duration"] = 1.0
+            scene["audio_file"] = audio_source.name
+            scene["subtitle_text"] = scene["story_text"]
+            Image.new("RGB", (360, 640), (24, 48, 80)).save(folder / f"scene_{scene['id']}.png")
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        response = self.client.post(
+            f"/api/render/{self.job_id}",
+            json={"quality": "720p", "subtitle_size": 20, "subtitle_position": "bottom",
+                  "subtitle_color": "white"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()["width"], response.json()["height"]), (720, 1280))
+        output = folder / "shortverse.mp4"
+        self.assertTrue(output.is_file())
+        probe = subprocess.run([
+            ffprobe, "-v", "error", "-show_entries",
+            "stream=codec_type,width,height:format=duration", "-of", "json", str(output)
+        ], check=True, capture_output=True, text=True, timeout=30)
+        media = json.loads(probe.stdout)
+        video_stream = next(s for s in media["streams"] if s["codec_type"] == "video")
+        self.assertEqual((video_stream["width"], video_stream["height"]), (720, 1280))
+        self.assertTrue(any(s["codec_type"] == "audio" for s in media["streams"]))
+        self.assertGreater(float(media["format"]["duration"]), 0)
 
     def test_multitrack_render_rejects_unsupported_export_quality(self):
         response = self.client.post(
