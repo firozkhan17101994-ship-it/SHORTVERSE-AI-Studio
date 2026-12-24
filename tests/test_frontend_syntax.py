@@ -153,6 +153,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("localStorage.setItem('shortverse_story_draft'", html)
         self.assertIn("persistStoryDraft(false);say(", html)
         self.assertIn("Saved story draft loaded.", html)
+    def test_story_draft_flushes_pending_autosave_on_background(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("window.addEventListener('pagehide'", html)
+        self.assertIn("document.addEventListener('visibilitychange'", html)
+        self.assertIn("document.visibilityState==='hidden'", html)
+        self.assertIn("persistStoryDraft(false)", html)
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
