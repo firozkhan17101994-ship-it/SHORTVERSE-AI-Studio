@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi import UploadFile, File
+from fastapi import UploadFile, File, Form, Request
 from pydantic import BaseModel, Field
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
@@ -338,6 +338,8 @@ def health():
 
 VIDEO_OUT = OUT / "video_jobs"
 VIDEO_OUT.mkdir(parents=True, exist_ok=True)
+VIDEO_INPUTS = VIDEO_OUT / "inputs"
+VIDEO_INPUTS.mkdir(parents=True, exist_ok=True)
 
 def free_video_models():
     if not POLLINATIONS_KEY:
@@ -402,11 +404,15 @@ def run_ai_video_job(job_id: str, request_data: dict):
         state.update({"progress":15,"message":"Generating your video. This can take several minutes."})
         state_file.write_text(json.dumps(state), encoding="utf-8")
         endpoint = "https://gen.pollinations.ai/video/" + quote(request_data["prompt"], safe="")
-        response = requests.get(endpoint, params={
+        video_params = {
             "model":requested_model,
             "duration":request_data["duration"],
             "aspectRatio":request_data["aspect_ratio"]
-        }, headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300))
+        }
+        if request_data.get("image_url"):
+            video_params["image"] = request_data["image_url"]
+        response = requests.get(endpoint, params=video_params,
+            headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300))
         response.raise_for_status()
         content_type = response.headers.get("content-type","").lower()
         payload = response.content
@@ -454,6 +460,75 @@ def start_ai_video_generation(request: VideoGenerationRequest, background_tasks:
     (folder / "job.json").write_text(json.dumps(initial), encoding="utf-8")
     background_tasks.add_task(run_ai_video_job, job_id, request.model_dump())
     return initial
+
+
+@app.post("/api/video/generate-from-image")
+async def start_image_to_video_generation(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    prompt: str = Form(..., min_length=10, max_length=4000),
+    model: str = Form(..., min_length=3, max_length=160),
+    duration: int = Form(4, ge=3, le=10),
+    aspect_ratio: str = Form("9:16", pattern=r"^(9:16|16:9)$"),
+    image: UploadFile = File(...),
+):
+    if not POLLINATIONS_KEY:
+        raise HTTPException(503, "AI video generation is unavailable: add a Pollinations key to the backend.")
+    payload = await read_upload_limited(image, 10 * 1024 * 1024, "Reference image")
+    from io import BytesIO
+    try:
+        with Image.open(BytesIO(payload)) as opened:
+            image_format = opened.format
+            if image_format not in ("PNG", "JPEG", "WEBP"):
+                raise HTTPException(415, "Use a PNG, JPG or WEBP reference image.")
+            opened.verify()
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(415, "The uploaded reference image is not a valid PNG, JPG or WEBP file.")
+    models = free_video_models()
+    selected = next((m for m in models if (m.get("id") or m.get("name") or m.get("model")) == model), None)
+    if selected is None:
+        raise HTTPException(400, "Selected model is not currently listed as free. Refresh the model list.")
+    caps = selected.get("video_capabilities") or selected.get("videoCapabilities") or {}
+    if not caps.get("start_frame", caps.get("startFrame", False)):
+        raise HTTPException(400, "This free model does not advertise start-image support. Choose a model with start_frame capability.")
+    allowed = selected.get("allowed_durations") or selected.get("allowedDurations") or []
+    minimum = selected.get("min_duration", selected.get("minDuration"))
+    maximum = selected.get("max_duration", selected.get("maxDuration"))
+    if allowed and duration not in [int(v) for v in allowed]:
+        raise HTTPException(400, "Selected duration is not supported by this model.")
+    if minimum is not None and duration < int(minimum):
+        raise HTTPException(400, "Selected duration is shorter than this model supports.")
+    if maximum is not None and duration > int(maximum):
+        raise HTTPException(400, "Selected duration exceeds this model's maximum.")
+    ratios = selected.get("aspect_ratios") or selected.get("aspectRatios") or []
+    if ratios and aspect_ratio not in ratios:
+        raise HTTPException(400, "Selected aspect ratio is not supported by this model.")
+    token = uuid.uuid4().hex
+    suffix = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}[image_format]
+    (VIDEO_INPUTS / (token + suffix)).write_bytes(payload)
+    image_url = str(request.base_url).rstrip("/") + "/api/video/input/" + token
+    job_id = uuid.uuid4().hex
+    folder = VIDEO_OUT / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    initial = {"job_id":job_id,"status":"queued","progress":0,"message":"Image uploaded; starting image-to-video generation."}
+    (folder / "job.json").write_text(json.dumps(initial), encoding="utf-8")
+    background_tasks.add_task(run_ai_video_job, job_id, {
+        "prompt":prompt,"model":model,"duration":duration,"aspect_ratio":aspect_ratio,
+        "image_url":image_url,"input_token":token
+    })
+    return initial
+
+@app.get("/api/video/input/{token}")
+def serve_video_input_image(token: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", token):
+        raise HTTPException(404, "Reference image not found.")
+    matches = list(VIDEO_INPUTS.glob(token + ".*"))
+    if not matches:
+        raise HTTPException(404, "Reference image expired or not found.")
+    media_type = {".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp"}.get(matches[0].suffix)
+    return FileResponse(matches[0], media_type=media_type, headers={"Cache-Control":"no-store"})
 
 @app.get("/api/video/jobs/{job_id}")
 def get_ai_video_job(job_id: str):
