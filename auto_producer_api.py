@@ -299,6 +299,12 @@ def save_timeline_tracks(job_id: str, update: TimelineTracksUpdate):
                 raise HTTPException(400, f"Clip {clip['clip_id']} has an unsafe asset path.")
             if clip["source_out"] is not None and clip["source_out"] <= clip["source_in"]:
                 raise HTTPException(400, f"Clip {clip['clip_id']} has an invalid source range.")
+            keyframes = clip.get("keyframes", [])
+            keyframe_times = [float(frame["time"]) for frame in keyframes]
+            if any(timestamp > clip["duration"] for timestamp in keyframe_times):
+                raise HTTPException(400, f"Clip {clip['clip_id']} has a keyframe outside its duration.")
+            if any(right <= left for left, right in zip(keyframe_times, keyframe_times[1:])):
+                raise HTTPException(400, f"Clip {clip['clip_id']} keyframe times must be strictly increasing.")
     data["timeline_tracks"] = tracks
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status": "saved", "tracks": tracks, "track_count": len(tracks),
