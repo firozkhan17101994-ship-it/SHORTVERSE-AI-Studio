@@ -336,6 +336,7 @@ def health():
             "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":bool(POLLINATIONS_KEY),"ai_video_mode":"free-models-only"}
 
 
+MAX_VIDEO_BYTES = 20 * 1024 * 1024  # Pollinations media response limit
 VIDEO_OUT = OUT / "video_jobs"
 VIDEO_OUT.mkdir(parents=True, exist_ok=True)
 VIDEO_INPUTS = VIDEO_OUT / "inputs"
@@ -441,6 +442,9 @@ def run_ai_video_job(job_id: str, request_data: dict):
                     raise RuntimeError("Provider JSON did not contain a video URL or base64 video.")
             except (ValueError, TypeError, KeyError) as exc:
                 raise RuntimeError("Provider returned an unsupported video JSON response.") from exc
+        # Keep provider output within the documented 20 MB media response limit.
+        if len(payload) > MAX_VIDEO_BYTES:
+            raise RuntimeError("Generated video exceeds the 20 MB provider response limit.")
         # MP4 uses the ISO-BMFF ftyp signature at byte offset four.
         if len(payload) < 2048 or payload[4:8] != b"ftyp":
             raise RuntimeError("Video provider did not return a valid MP4 file.")
