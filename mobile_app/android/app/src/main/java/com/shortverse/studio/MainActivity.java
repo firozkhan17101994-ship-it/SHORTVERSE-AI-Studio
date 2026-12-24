@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Build;
 import android.os.Environment;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private ValueCallback<Uri[]> pendingFileCallback;
     private WebView webView;
+    private volatile String accessKey = "";
 
     @Override
     public void onCreate(Bundle state) {
@@ -43,7 +45,19 @@ public class MainActivity extends Activity {
         }
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return !"file".equals(uri.getScheme()) || !"android_asset".equals(uri.getHost());
+            }
+        });
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void setAccessKey(String key) {
+                accessKey = key == null ? "" : key.trim();
+            }
+        }, "ShortverseNative");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(
@@ -83,6 +97,7 @@ public class MainActivity extends Activity {
                     String cookies = CookieManager.getInstance().getCookie(url);
                     if (cookies != null) request.addRequestHeader("Cookie", cookies);
                     if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
+                    if (!accessKey.isEmpty()) request.addRequestHeader("X-Shortverse-Key", accessKey);
                     request.setMimeType(mimeType);
                     String filename = URLUtil.guessFileName(url, contentDisposition, mimeType);
                     request.setTitle(filename);
