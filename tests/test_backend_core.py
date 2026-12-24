@@ -477,6 +477,23 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertTrue((folder / "shortverse.mp4").is_file())
         self.assertTrue(any(command[0] == "/usr/bin/ffprobe" for command in commands))
 
+    def test_storyboard_render_returns_gateway_timeout_when_scene_audio_stalls(self):
+        folder = self.out / self.job_id
+        data_path = folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data["scenes"][0]["audio_file"] = "voice_fixture.wav"
+        (folder / "voice_fixture.wav").write_bytes(b"fixture audio")
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+
+        def stalled_process(command, capture_output=True, text=True, timeout=None):
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=stalled_process):
+            response = self.client.post(f"/api/render/{self.job_id}")
+        self.assertEqual(response.status_code, 504)
+        self.assertIn("audio processing timed out", response.json()["detail"])
+
     def test_real_storyboard_render_produces_valid_portrait_mp4_with_audio(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
