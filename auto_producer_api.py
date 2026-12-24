@@ -31,6 +31,9 @@ class StoryboardRequest(ProduceRequest):
 class SceneEdit(BaseModel):
     visual_prompt: str = Field(min_length=5, max_length=4000)
 
+class CharacterBibleUpdate(BaseModel):
+    character_description: str = Field(default="", max_length=2000)
+
 class TimelineUpdate(BaseModel):
     durations: list[float]
 
@@ -300,6 +303,14 @@ def save_project_rights_notes(job_id: str, payload: dict):
         raise HTTPException(400, "Rights notes must be text up to 5000 characters.")
     (folder / "rights_notes.txt").write_text(notes, encoding="utf-8")
     return {"status": "saved", "characters": len(notes)}
+
+@app.patch("/api/projects/{job_id}/character-bible")
+def update_character_bible(job_id: str, update: CharacterBibleUpdate):
+    folder, data = load_project(job_id)
+    description = update.character_description.strip()
+    data["character_description"] = description
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "character_description": description, "characters": len(description)}
 
 class SceneOrderUpdate(BaseModel):
     order: list[int]
