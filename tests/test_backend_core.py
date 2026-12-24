@@ -450,6 +450,51 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertGreater(middle, early * 2.0, f"Fade-in not audible: early={early}, middle={middle}")
         self.assertGreater(middle, late * 2.0, f"Fade-out not audible: late={late}, middle={middle}")
 
+    def test_real_ffmpeg_renders_timeline_text_overlay(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real media integration test.")
+        video_source = self.out / "text-overlay-video.mp4"
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_source)
+        ], check=True, capture_output=True, timeout=60)
+        uploaded = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("text-overlay-video.mp4", video_source.read_bytes(), "video/mp4")},
+        )
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "text-overlay-video", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "",
+            "asset": uploaded.json()["asset"]
+        }]
+        tracks[1]["clips"] = []
+        tracks[2]["clips"] = [{
+            "clip_id": "text-overlay-title", "kind": "text", "start": 0.2, "duration": 1.5,
+            "source_in": 0, "source_out": None, "scene_id": None,
+            "content": "SHORTVERSE ORIGINAL STORY", "asset": "", "volume": 1,
+            "fade_in": 0, "fade_out": 0, "text_animation": "fade"
+        }]
+        tracks[3]["clips"] = []
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks}
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        probe = subprocess.run([
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+            "-of", "json", str(output)
+        ], capture_output=True, text=True, check=True, timeout=30)
+        info = json.loads(probe.stdout)
+        self.assertTrue(any(stream["codec_type"] == "video" for stream in info["streams"]))
+        self.assertGreater(float(info["format"]["duration"]), 1.8)
+        self.assertGreater(output.stat().st_size, 1000)
+
     def test_project_rights_notes_persist_and_reject_oversize(self):
         saved = self.client.put(
             f"/api/projects/{self.job_id}/rights-notes",
