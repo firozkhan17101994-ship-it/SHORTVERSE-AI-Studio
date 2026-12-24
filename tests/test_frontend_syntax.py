@@ -301,6 +301,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("durationChoices", html)
         self.assertIn("ratioChoices", html)
 
+    def test_ai_video_ratio_choices_match_supported_shortverse_outputs(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("filter(v=>['9:16','16:9'].includes(v))", html)
+        self.assertIn("if(!ratio.options.length)", html)
+        self.assertIn("Selected free model 9:16 ya 16:9 output support nahi karta", html)
+
     def test_ai_video_jobs_use_access_key_polling_and_protected_mp4_preview(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("headers:headers(),body:form", html)
