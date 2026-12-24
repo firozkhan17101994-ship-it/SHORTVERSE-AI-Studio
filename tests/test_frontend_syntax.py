@@ -159,6 +159,14 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("document.addEventListener('visibilitychange'", html)
         self.assertIn("document.visibilityState==='hidden'", html)
         self.assertIn("persistStoryDraft(false)", html)
+    def test_timeline_keeps_local_recovery_copy_until_project_save(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("function timelineRecoveryKey()", html)
+        self.assertIn("shortverse_timeline_recovery_", html)
+        self.assertIn("function saveTimelineRecoveryDraft()", html)
+        self.assertIn("An unsaved local timeline recovery copy was found.", html)
+        self.assertIn("Restore it?", html)
+        self.assertIn("clearTimelineRecoveryDraft(savedProjectId)", html)
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
