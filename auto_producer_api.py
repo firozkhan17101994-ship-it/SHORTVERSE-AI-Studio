@@ -1026,13 +1026,19 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
         segment = folder / f"audio_segment_{i}.m4a"
         voice_volume = float(scene_data.get("voice_volume", 1.0))
         audio_cmd = ["ffmpeg","-y","-i",str(source_audio),"-af",f"volume={voice_volume},apad,atrim=0:{duration}","-t",str(duration),"-c:a","aac","-b:a","128k",str(segment)]
-        audio_result = subprocess.run(audio_cmd,capture_output=True,text=True)
+        try:
+            audio_result = subprocess.run(audio_cmd, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, f"Scene audio processing timed out for scene {scene_data.get('id')}.")
         if audio_result.returncode:
             raise HTTPException(500,"Scene audio processing failed: "+audio_result.stderr[-400:])
         audio_parts.append(segment)
     audio_list.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts), encoding="utf-8")
     audio = folder / "voice_timeline.m4a"
-    audio_result = subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(audio)],capture_output=True,text=True)
+    try:
+        audio_result = subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(audio)],capture_output=True,text=True,timeout=300)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "Scene audio assembly timed out.")
     if audio_result.returncode:
         raise HTTPException(500,"Scene audio assembly failed: "+audio_result.stderr[-400:])
     if settings.quality == "1080p":
@@ -1069,7 +1075,10 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
             video_filter = zoom + f",fade=t=in:st=0:d=0.35,fade=t=out:st={fade_start}:d=0.35"
         else:
             video_filter = zoom
-        p=subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",video_filter,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True)
+        try:
+            p = subprocess.run(["ffmpeg","-y","-loop","1","-i",str(image),"-vf",video_filter,"-t",str(duration),"-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip)],capture_output=True,text=True,timeout=300)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, f"Motion render timed out for scene {scene_id}.")
         if p.returncode: raise HTTPException(500,"Motion render failed: "+p.stderr[-500:])
         clips.append(clip)
     concat=folder/"concat.txt"
