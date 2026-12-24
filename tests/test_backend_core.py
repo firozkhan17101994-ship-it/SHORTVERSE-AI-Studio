@@ -226,6 +226,30 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_timeline_rejects_out_of_range_keyframe_opacity(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "invalid-opacity", "kind": "video", "start": 0, "duration": 1,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframes": [{"time": 0, "x": 0.5, "y": 0.5, "scale": 1, "opacity": 1.5}]
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 422)
+
+    def test_timeline_rejects_out_of_range_keyframe_scale(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "invalid-scale", "kind": "video", "start": 0, "duration": 1,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframes": [{"time": 0, "x": 0.5, "y": 0.5, "scale": 5, "opacity": 1}]
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 422)
+
     def test_timeline_rejects_keyframes_outside_clip_duration(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"] = [{
