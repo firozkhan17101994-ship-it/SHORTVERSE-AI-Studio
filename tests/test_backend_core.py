@@ -450,6 +450,52 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertGreater(middle, early * 2.0, f"Fade-in not audible: early={early}, middle={middle}")
         self.assertGreater(middle, late * 2.0, f"Fade-out not audible: late={late}, middle={middle}")
 
+    def test_real_ffmpeg_composites_two_video_layers(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real media integration test.")
+        sources = [self.out / "layer-blue.mp4", self.out / "layer-red.mp4"]
+        for color, source in zip(("blue", "red"), sources):
+            subprocess.run([
+                ffmpeg, "-y", "-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=25:d=2",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)
+            ], check=True, capture_output=True, timeout=60)
+        assets = []
+        for source in sources:
+            response = self.client.post(
+                f"/api/projects/{self.job_id}/timeline/assets",
+                files={"asset": (source.name, source.read_bytes(), "video/mp4")},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            assets.append(response.json()["asset"])
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "base-blue", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": assets[0]
+        }]
+        tracks[1]["clips"] = []
+        tracks[2]["clips"] = []
+        tracks[3]["clips"] = [{
+            "clip_id": "overlay-red", "kind": "video", "start": 0.5, "duration": 1,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": assets[1]
+        }]
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks}
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        probe = subprocess.run([
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+            "-of", "json", str(output)
+        ], capture_output=True, text=True, check=True, timeout=30)
+        info = json.loads(probe.stdout)
+        self.assertTrue(any(stream["codec_type"] == "video" for stream in info["streams"]))
+        self.assertGreater(float(info["format"]["duration"]), 1.8)
+        self.assertGreater(output.stat().st_size, 1000)
+
     def test_real_ffmpeg_renders_timeline_text_overlay(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
