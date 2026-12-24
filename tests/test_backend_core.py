@@ -478,6 +478,20 @@ class ProjectLifecycleTests(unittest.TestCase):
             self.assertGreater(len(frame.stdout), 100)
             frame_hashes.append(frame.stdout)
         self.assertNotEqual(frame_hashes[0], frame_hashes[1], "Keyframed clip should visibly change between sampled timestamps.")
+        channel_differences = []
+        for timestamp in ("1.1", "1.9"):
+            pixel_frame = subprocess.run([
+                ffmpeg, "-ss", timestamp, "-i", str(output), "-frames:v", "1",
+                "-vf", "scale=32:24,format=rgb24", "-f", "rawvideo", "-"
+            ], capture_output=True, check=True, timeout=30).stdout
+            pixel_count = len(pixel_frame) // 3
+            mean_red = sum(pixel_frame[0::3]) / pixel_count
+            mean_blue = sum(pixel_frame[2::3]) / pixel_count
+            channel_differences.append(mean_blue - mean_red)
+        self.assertGreater(
+            channel_differences[1], channel_differences[0] + 5,
+            "Increasing overlay opacity should increase blue contribution in the exported MP4."
+        )
 
     def test_real_ffmpeg_multitrack_video_and_audio_export(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
