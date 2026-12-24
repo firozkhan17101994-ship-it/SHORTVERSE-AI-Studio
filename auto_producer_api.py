@@ -1003,8 +1003,14 @@ class RenderSettings(BaseModel):
 def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
     # This stage currently exports the approved storyboard as a narrated motion draft.
     folder, data = load_project(job_id)
-    if not shutil.which("ffmpeg"):
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg:
         raise HTTPException(503, "FFmpeg is not installed on this host.")
+    if not ffprobe:
+        raise HTTPException(503, "FFprobe is required to validate the rendered MP4.")
+    video = folder / "shortverse.mp4"
+    video.unlink(missing_ok=True)
     lang = {"Hindi":"hi","Urdu":"ur","English":"en"}.get(data.get("language"), "hi")
     audio_parts = []
     audio_list = folder / "audio_concat.txt"
@@ -1068,7 +1074,6 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
         clips.append(clip)
     concat=folder/"concat.txt"
     concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips))
-    video=folder/"shortverse.mp4"
     music_name = data.get("background_music")
     music_path = folder / music_name if music_name else None
     color_code = {"white":"&H00FFFFFF","yellow":"&H0000FFFF","cyan":"&H00FFFF00"}[settings.subtitle_color]
@@ -1081,9 +1086,38 @@ def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
                    "-map","0:v","-map","[aout]","-vf",f"scale={width}:{height},{subtitle_filter},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
     else:
         command = ["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-i",str(audio),"-vf",f"scale={width}:{height},{subtitle_filter},format=yuv420p","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest","-movflags","+faststart",str(video)]
-    p=subprocess.run(command,capture_output=True,text=True)
-    if p.returncode: raise HTTPException(500,"Video render failed: "+p.stderr[-500:])
-    return {"job_id":job_id,"status":"completed","visual_mode":"approved_storyboard_still_images_with_motion","download_url":f"/download/{job_id}"}
+    try:
+        p = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+    except subprocess.TimeoutExpired:
+        video.unlink(missing_ok=True)
+        raise HTTPException(504, "Storyboard video render exceeded the 30-minute limit.")
+    if p.returncode or not video.is_file() or video.stat().st_size == 0:
+        video.unlink(missing_ok=True)
+        raise HTTPException(500, "Video render failed: " + (p.stderr or "")[-500:])
+    try:
+        verification = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration",
+             "-of", "json", str(video)],
+            capture_output=True, text=True, timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        video.unlink(missing_ok=True)
+        raise HTTPException(504, "Rendered storyboard MP4 verification timed out.")
+    try:
+        media_info = json.loads(verification.stdout) if verification.returncode == 0 else {}
+        streams = media_info.get("streams", [])
+        video_stream = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+        has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
+        duration_seconds = float(media_info.get("format", {}).get("duration", 0))
+    except (ValueError, TypeError):
+        video_stream, has_audio, duration_seconds = None, False, 0.0
+    if (not video_stream or int(video_stream.get("width", 0)) != width
+            or int(video_stream.get("height", 0)) != height or not has_audio or duration_seconds <= 0):
+        video.unlink(missing_ok=True)
+        raise HTTPException(500, "Rendered storyboard MP4 failed video, audio, resolution or duration verification.")
+    return {"job_id":job_id,"status":"completed","visual_mode":"approved_storyboard_still_images_with_motion",
+            "width":width,"height":height,"duration":round(duration_seconds,3),
+            "size_bytes":video.stat().st_size,"download_url":f"/download/{job_id}"}
 
 @app.post("/api/produce")
 def produce(req: ProduceRequest):
