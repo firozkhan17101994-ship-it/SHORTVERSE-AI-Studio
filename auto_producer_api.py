@@ -31,7 +31,7 @@ async def optional_access_key_guard(request, call_next):
     public_path = path in ("/", "/health") or path == "/app" or path.startswith("/app/")
     if ACCESS_KEY and not public_path and request.method != "OPTIONS":
         supplied = request.headers.get("x-shortverse-key", "")
-        if not hmac.compare_digest(supplied, ACCESS_KEY):
+        if not hmac.compare_digest(supplied.encode("utf-8"), ACCESS_KEY.encode("utf-8")):
             return JSONResponse(status_code=401, content={"detail": "A valid SHORTVERSE access key is required."})
     return await call_next(request)
 
