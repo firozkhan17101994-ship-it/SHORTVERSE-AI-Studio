@@ -133,6 +133,15 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn('window.ShortverseNative.setAccessKey(key)', html)
         self.assertIn('uri.getPath().startsWith("/android_asset/")', source)
 
+    def test_android_webview_uses_https_asset_loader_for_backend_cors(self):
+        source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
+        gradle = Path("mobile_app/android/app/build.gradle").read_text(encoding="utf-8")
+        self.assertIn("WebViewAssetLoader", source)
+        self.assertIn("WebViewClientCompat", source)
+        self.assertIn("https://appassets.androidplatform.net/assets/index.html", source)
+        self.assertIn("androidx.webkit:webkit:1.12.1", gradle)
+        self.assertIn("setAllowFileAccess(false)", source)
+
     def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
         self.assertIn("setAllowFileAccessFromFileURLs(false)", source)
