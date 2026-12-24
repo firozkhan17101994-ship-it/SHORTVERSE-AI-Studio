@@ -326,7 +326,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         output = self.out / self.job_id / "multitrack_render.mp4"
         pixel = subprocess.run([
             ffmpeg, "-i", str(output), "-ss", "1", "-frames:v", "1",
-            "-vf", "scale=1:1,format=rgb24", "-f", "rawvideo", "-"
+            "-vf", "crop=100:100:(iw-100)/2:(ih-100)/2,scale=1:1,format=rgb24", "-f", "rawvideo", "-"
         ], capture_output=True, timeout=30, check=True)
         self.assertGreaterEqual(len(pixel.stdout), 3)
         red, green, blue = pixel.stdout[:3]
