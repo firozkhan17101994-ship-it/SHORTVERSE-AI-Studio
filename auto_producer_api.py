@@ -390,8 +390,8 @@ async def upload_scene_image(job_id: str, scene_id: int, image: UploadFile = Fil
         with Image.open(BytesIO(payload)) as source:
             source.verify()
         with Image.open(BytesIO(payload)) as source:
-            if source.width < 64 or source.height < 64 or source.width > 8192 or source.height > 8192:
-                raise HTTPException(400, "Scene image dimensions must be between 64 and 8192 pixels.")
+            if source.width < 64 or source.height < 64 or source.width > 4096 or source.height > 4096:
+                raise HTTPException(400, "Scene image dimensions must be between 64 and 4096 pixels.")
             source.load()
             converted = source.convert("RGB")
             target = folder / f"scene_{scene_id}.png"
