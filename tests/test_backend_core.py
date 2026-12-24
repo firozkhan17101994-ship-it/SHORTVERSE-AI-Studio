@@ -416,7 +416,8 @@ class ProjectLifecycleTests(unittest.TestCase):
         }]
         tracks[2]["clips"] = [{
             "clip_id": "caption", "kind": "text", "start": 0.5, "duration": 1,
-            "source_in": 0, "source_out": None, "scene_id": None, "content": "SHORTVERSE TEST", "asset": ""
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "SHORTVERSE TEST", "asset": "",
+            "text_animation": "fade"
         }]
         saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         self.assertEqual(saved.status_code, 200, saved.text)
