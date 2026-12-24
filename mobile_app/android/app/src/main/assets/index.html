@@ -148,6 +148,12 @@ function renderMultitrack(){
     const fadeOut=document.createElement('input');fadeOut.type='number';fadeOut.min='0';fadeOut.max='30';fadeOut.step='0.1';fadeOut.value=clip.fade_out??0;fadeOut.setAttribute('aria-label','Audio fade out seconds');fadeOut.title='Fade out seconds';fadeOut.disabled=track.locked;fadeOut.onchange=()=>{rememberTimeline();clip.fade_out=Math.max(0,Math.min(Number(clip.duration)||30,Number(fadeOut.value)||0));$('saveMultitrack').disabled=false};
     controls.append(volume,fadeIn,fadeOut);
    }
+   if(clip.kind==='video'||clip.kind==='image'){
+    const transition=document.createElement('select');transition.setAttribute('aria-label','Video transition');transition.title='Transition for this video clip';transition.disabled=track.locked;
+    [['cut','Cut'],['fade','Fade in / out']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;transition.append(option)});
+    transition.value=clip.video_transition||'cut';transition.onchange=()=>{rememberTimeline();clip.video_transition=transition.value;$('saveMultitrack').disabled=false};controls.append(transition);
+    const transitionDuration=document.createElement('input');transitionDuration.type='number';transitionDuration.min='0.1';transitionDuration.max='3';transitionDuration.step='0.1';transitionDuration.value=clip.transition_duration??0.4;transitionDuration.title='Transition duration in seconds';transitionDuration.setAttribute('aria-label','Transition duration seconds');transitionDuration.disabled=track.locked;transitionDuration.onchange=()=>{rememberTimeline();clip.transition_duration=Math.max(.1,Math.min(3,Number(transitionDuration.value)||.4));$('saveMultitrack').disabled=false};controls.append(transitionDuration);
+   }
    if(clip.kind==='text'){
     const animation=document.createElement('select');animation.setAttribute('aria-label','Text animation');animation.title='Text animation in exported video';animation.disabled=track.locked;
     [['none','No animation'],['fade','Fade in + out'],['slide_up','Slide up']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;animation.append(option)});
