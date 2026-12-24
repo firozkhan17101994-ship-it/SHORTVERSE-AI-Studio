@@ -3,7 +3,7 @@ import subprocess
 import struct
 from types import SimpleNamespace
 
-from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, character_details_for_scene, get_character_anchor, split_script, visual_prompt
+from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, apply_character_profiles, character_details_for_scene, get_character_anchor, split_script, visual_prompt
 
 
 class StoryboardCoreTests(unittest.TestCase):
@@ -50,6 +50,21 @@ class StoryboardCoreTests(unittest.TestCase):
     def test_unstructured_character_bible_is_preserved(self):
         bible = "An elderly man with a grey beard and a brown shawl."
         self.assertEqual(character_details_for_scene(bible, "A city street."), bible)
+
+    def test_structured_profiles_only_add_matching_scene_characters(self):
+        profiles = [
+            {"name": "Zaid", "age": "28", "appearance": "short black hair", "clothing": "navy coat", "role": "traveller"},
+            {"name": "Amina", "age": "25", "appearance": "long dark hair", "clothing": "red scarf", "role": "healer"},
+        ]
+        prompt = apply_character_profiles("A cinematic scene.", profiles, "Zaid enters the palace.")
+        self.assertIn("Zaid", prompt)
+        self.assertIn("navy coat", prompt)
+        self.assertNotIn("Amina", prompt)
+
+    def test_structured_profiles_do_not_match_substrings(self):
+        profiles = [{"name": "Ann", "age": "30", "appearance": "blue dress"}]
+        self.assertEqual(apply_character_profiles("Base prompt.", profiles, "Anna enters."), "Base prompt.")
+
 
     def test_visual_prompt_uses_requested_aspect_ratio(self):
         vertical = visual_prompt("A man enters a palace.", 1, 4, "9:16", "same character")
