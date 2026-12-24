@@ -525,7 +525,7 @@ def render_multitrack_timeline(job_id: str):
                         elif easing == "ease_out":
                             ratio = f"(1-pow(1-{ratio},2))"
                         elif easing == "ease_in_out":
-                            ratio = f"if(lt({ratio},0.5),2*pow({ratio},2),1-pow(1-({ratio}),2)*0.5)"
+                            ratio = f"if(lt({ratio},0.5),2*pow({ratio},2),1-2*pow(1-({ratio}),2))"
                         interpolated = f"({v0}+({v1}-{v0})*{ratio})"
                         expression = f"if(lt({time_var},{t1}),{interpolated},{expression})"
                     first = frames[0]
