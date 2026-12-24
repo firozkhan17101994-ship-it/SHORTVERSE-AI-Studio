@@ -694,45 +694,33 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
 })();
 </script>
 \n<script>
-/* Dedicated screen navigation: tools open as screens, Back returns Home */
 (function(){
- const body=document.body, header=document.querySelector('.appHeader'), nav=document.querySelector('.bottomNav');
+ const body=document.body,header=document.querySelector('.appHeader'),nav=document.querySelector('.bottomNav');
  if(!header||!nav)return;
- const directChild=(el)=>{let n=el;while(n&&n.parentElement!==body)n=n.parentElement;return n&&n.parentElement===body?n:null};
- const homeIds=['homeTop','projectLibrary','formatGrid','quickStartSection'];
- const homeNodes=new Set([header,nav,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.recentProjectsFinal,.quickStartSection'))]);
- let current='home';
- const titleFor=(el)=>{const h=el.querySelector('h1,h2,h3');return h?.textContent?.trim()||'Studio';};
+ const homeRoots=[header,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.recentProjectsFinal,.quickStartSection'))];
+ const homeSet=new Set(homeRoots);
  const bar=document.createElement('div');bar.className='screenTopbar';bar.innerHTML='<button type="button" class="screenBack" aria-label="Back to Home">‹</button><strong class="screenTitle">SHORTVERSE</strong><span class="screenHomeMark">AI Studio</span>';
  header.insertAdjacentElement('afterend',bar);
+ const titleFor=el=>el.querySelector('h1,h2,h3')?.textContent?.trim()||'Studio';
  function show(target,update=true){
-  const node=typeof target==='string'?document.getElementById(target):target;
-  if(!node)return;
-  const screen=directChild(node);if(!screen)return;
-  const isHome=screen===header||homeNodes.has(screen);
-  current=isHome?'home':screen.id||'tool';
-  Array.from(body.children).forEach(el=>{
-   if(el===header||el===nav||el===bar)return;
-   el.hidden=isHome?!homeNodes.has(el):el!==screen;
-  });
-  bar.hidden=isHome;
-  if(!isHome){bar.querySelector('.screenTitle').textContent=titleFor(screen);window.scrollTo({top:0,behavior:'instant'});}
-  else window.scrollTo({top:0,behavior:'instant'});
-  nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',isHome?a.getAttribute('href')==='#homeTop':a.getAttribute('href')==='#'+current));
-  if(update){const hash=isHome?'#homeTop':'#'+(node.id||screen.id);history.pushState({shortverse:true,screen:current},'',hash);}
+  const raw=typeof target==='string'?document.getElementById(target):target;if(!raw)return;
+  const screen=(raw.id==='render'||raw.id==='download')?(raw.closest('.panel')||raw):raw;
+  const isHome=screen===header||homeSet.has(screen);
+  const path=[];let n=screen;while(n&&n!==body){path.unshift(n);n=n.parentElement}if(n!==body)return;
+  Array.from(body.children).forEach(el=>{if(el===nav||el===bar)return;el.hidden=isHome?!homeSet.has(el):!path.includes(el)});
+  if(!isHome){
+   for(let i=0;i<path.length-1;i++){const p=path[i],keep=path[i+1];Array.from(p.children).forEach(c=>{c.hidden=c!==keep})}
+   screen.hidden=false;bar.hidden=false;bar.querySelector('.screenTitle').textContent=titleFor(screen);
+  }else bar.hidden=true;
+  nav.querySelectorAll('a').forEach(a=>{const href=a.getAttribute('href');a.classList.toggle('active',isHome?href==='#homeTop':href==='#'+raw.id||href==='#'+screen.id)});
+  window.scrollTo({top:0,behavior:'instant'});
+  if(update)history.pushState({shortverse:true,screen:isHome?'home':raw.id||screen.id},'',isHome?'#homeTop':'#'+raw.id);
  }
- function resolveHash(){const id=decodeURIComponent(location.hash.slice(1));if(!id||id==='homeTop'){show(header,false);return;}show(id,false);}
- document.addEventListener('click',e=>{
-  const a=e.target.closest('a[href^="#"]');if(!a)return;
-  const id=a.getAttribute('href').slice(1);if(!id)return;
-  const target=document.getElementById(id);if(!target)return;
-  e.preventDefault();show(target,true);
- });
+ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1),target=document.getElementById(id);if(!target)return;e.preventDefault();show(target,true)});
  bar.querySelector('.screenBack').addEventListener('click',()=>show(header,true));
- window.addEventListener('popstate',resolveHash);
- window.addEventListener('hashchange',resolveHash);
- if(location.hash&&location.hash!=='#homeTop')resolveHash();
- else show(header,false);
+ function resolve(){const id=location.hash.slice(1);show(id&&id!=='homeTop'?id:header,false)}
+ window.addEventListener('popstate',resolve);window.addEventListener('hashchange',resolve);
+ resolve();
 })();
 </script>
 </body></html>
