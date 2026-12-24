@@ -18,18 +18,67 @@ body{max-width:980px;padding:12px 14px 92px;background:radial-gradient(ellipse a
 @media(max-width:430px){body{padding:9px 10px 88px}.appHeader{gap:7px}.backendPill{padding:7px 8px;font-size:9px}.menuLink{width:36px;height:38px}.profileLink{width:36px;height:36px}.hero{min-height:225px;padding:16px 12px}.heroCopy{max-width:82%}.heroArt{width:35%;opacity:.72}.heroCopy h2{font-size:30px}.heroCopy .sub{font-size:12px}.formatTile{min-height:76px}.projectGrid{grid-template-columns:1fr 1fr}.quickGrid{gap:7px}.quickTile{min-height:132px}.quickTile b{font-size:11px}.quickTile small{font-size:9px}}
 
 .heroArt{overflow:hidden;background:#14182b}.heroArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%;border:0;opacity:.9}.heroArt:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#11152a55,transparent 45%,#0b102022)}.heroCaption{position:relative;z-index:2;background:#080e24aa;padding:5px 7px;border-radius:20px}.projectGrid .projectCard{padding:0;overflow:hidden}.projectCover{display:block;width:100%;height:118px;object-fit:cover;object-position:center 45%;border-radius:12px 12px 0 0}.projectCardInfo{padding:9px 10px 0}.projectCard .row{padding:0 10px 10px}
+
+/* SHORTVERSE reference-matched home dashboard */
+body{max-width:1180px;padding:10px 14px 104px;background:radial-gradient(ellipse at 50% -12%,#282052 0,#080f20 54%,#030914 100%)}
+.appHeader{gap:10px;padding:4px 2px 14px;align-items:center}.brandWrap{flex:1;min-width:0}.brand{display:flex;align-items:center;gap:9px;flex-wrap:nowrap;font-size:clamp(18px,4.4vw,34px);letter-spacing:-.8px}.brandLogo{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 0 10px #a84cff)}.brand em{display:inline;margin:0;font-size:clamp(16px,3.5vw,29px);font-weight:800;font-style:italic;color:#c77bff}.brandTagline{font-size:clamp(9px,1.7vw,14px);margin:2px 0 0 5px;color:#c8d5f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.proPill{border:2px solid #f7c83e;color:#ffe47b;background:#2a2040;border-radius:25px;padding:8px 13px;text-decoration:none;white-space:nowrap;font-size:13px}
+.hero{min-height:250px;padding:22px 24px;border-radius:22px;border-color:#7460c9;background:linear-gradient(90deg,#10132a 0%,#211a43cc 43%,#171b3599 100%),#13162d}.heroCopy{max-width:60%}.heroCopy h2{font-size:clamp(30px,5.5vw,48px);margin:4px 0 10px}.heroCopy .sub{font-size:clamp(14px,2vw,21px);line-height:1.3}.heroArt{width:48%;height:100%;min-height:250px;right:0;bottom:0;border-radius:0;opacity:.96}.heroArt img{object-position:center 42%}.heroArt:after{background:linear-gradient(90deg,#10132a 0%,transparent 60%,#10132a22)}.heroCaption{font-size:clamp(11px,1.7vw,16px);padding:8px 13px;border:1px solid #a77aff;box-shadow:0 0 18px #a94cff}
+.homeTools{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0 20px}.homeTools .toolTile{min-height:126px;padding:12px 6px;border-radius:17px;background:linear-gradient(145deg,#111b32,#0a1225);border-color:#3b4b70}.homeTools .toolTile.featured{border:2px solid #bd72ff;box-shadow:0 0 17px #994bff88;background:linear-gradient(145deg,#35145c,#17112f)}.homeTools .toolIcon{font-size:34px;color:#75dfff;text-shadow:0 0 12px #2d9dff}.homeTools .toolTile:nth-child(4n) .toolIcon{color:#db83ff}.homeTools .toolTile strong{font-size:clamp(11px,1.45vw,16px)}.homeTools .toolTile small{font-size:clamp(9px,1.1vw,12px)}
+.homeDashboard{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,.95fr);gap:14px;align-items:start}.homePanel{min-width:0;border:1px solid #354469;border-radius:19px;padding:15px;background:linear-gradient(145deg,#151d35,#0d1529);box-shadow:0 8px 24px #0005}.projectsPanel{grid-column:1;grid-row:1}.quickPanel{grid-column:2;grid-row:1 / span 2;border-color:#375b82;background:linear-gradient(145deg,#102b4b,#10172e)}.storagePanel{grid-column:1;grid-row:2}.sectionHeading{display:flex;align-items:center;justify-content:space-between;gap:8px}.sectionHeading h2{font-size:clamp(17px,2vw,23px);margin:3px 0 12px}.sectionHeading a{color:#d59aff}.projectActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.projectActions button{width:auto;min-height:34px;padding:7px 12px;margin:0;font-size:12px}.projectActions input{max-width:145px;padding:6px;margin:0;font-size:11px}.projectGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.projectGrid .projectCard{margin:0;padding:0;overflow:hidden}.projectCover{height:clamp(75px,11vw,130px);border-radius:12px 12px 0 0}.projectCardInfo{padding:7px 8px 0}.projectCardInfo strong{font-size:clamp(11px,1.4vw,15px)}.projectCard .row{padding:0 8px 8px}.quickPanel .sectionHeading h2{margin-bottom:12px}.quickAction{display:flex;align-items:center;gap:12px;padding:12px 13px;margin:8px 0;border:1px solid #4d82c6;border-radius:13px;background:linear-gradient(100deg,#123f70,#111d3b);color:#f8f8ff;text-decoration:none;font-size:clamp(12px,1.5vw,16px)}.quickAction span{font-size:25px;color:#83eaff}.quickAction.purple{border-color:#ad66f7;background:linear-gradient(100deg,#45206c,#17143a)}.quickAction.purple span{color:#dc9aff}.storageHeading{display:flex;align-items:center;gap:10px}.storageHeading span{font-size:27px;color:#a78bff}.storageHeading strong{font-size:18px}.storageHeading small{margin-left:auto;color:#aebbd8}.storageNote{font-size:12px;color:#aebbd8;margin:7px 0 0 39px}
+.bottomNav{width:min(100%,1180px);grid-template-columns:repeat(5,1fr);border-radius:20px 20px 0 0;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#070e20f5;border-color:#303d61}.bottomNav a{font-size:12px;padding:4px}.bottomNav a span{font-size:25px}.bottomNav .createNav span{display:grid;place-items:center;width:54px;height:54px;margin-top:-23px;border:2px solid #e4a2ff;border-radius:50%;background:radial-gradient(circle,#a51dff,#3b0b9b);box-shadow:0 0 20px #9b36ff;font-size:34px}
+@media(max-width:650px){body{padding:8px 9px 96px}.appHeader{gap:6px}.brandLogo{width:39px;height:39px}.brand{font-size:clamp(14px,4.5vw,20px);gap:4px}.brand em{font-size:clamp(13px,3.8vw,18px)}.brandTagline{font-size:8px}.proPill{padding:6px 7px;font-size:10px}.profileLink{width:34px;height:34px;font-size:19px}.menuLink{width:34px;height:36px;font-size:20px}.hero{min-height:210px;padding:15px 12px}.heroCopy{max-width:64%}.heroCopy h2{font-size:30px}.heroCopy .sub{font-size:13px}.heroArt{width:43%;min-height:210px}.homeTools{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.homeTools .toolTile{min-height:92px;padding:7px 3px;border-radius:12px;gap:4px}.homeTools .toolIcon{font-size:25px}.homeTools .toolTile strong{font-size:9px;line-height:1.2}.homeTools .toolTile small{font-size:8px;line-height:1.1}.homeDashboard{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:8px}.homePanel{padding:9px;border-radius:14px}.sectionHeading h2{font-size:14px;margin-bottom:8px}.sectionHeading a{font-size:10px}.projectActions{gap:4px}.projectActions button{font-size:9px;padding:5px 7px}.projectActions label,.projectActions input{display:none}.projectGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.projectGrid .projectCard:nth-child(n+3){display:none}.projectCover{height:76px}.projectCardInfo{font-size:10px;padding:5px 6px 0}.projectCard .row{padding:0 5px 5px}.projectCard .row button{font-size:9px;padding:5px}.quickAction{gap:6px;padding:9px 6px;font-size:9px;margin:6px 0;border-radius:9px}.quickAction span{font-size:18px}.storageHeading{gap:5px;flex-wrap:wrap}.storageHeading span{font-size:19px}.storageHeading strong{font-size:12px}.storageHeading small{font-size:8px;margin-left:0}.storageNote{font-size:9px;margin-left:24px}.bottomNav a{font-size:10px}.bottomNav a span{font-size:22px}.bottomNav .createNav span{width:45px;height:45px;margin-top:-19px;font-size:28px}}
+@media(max-width:360px){.brandTagline{display:none}.homeTools{gap:4px}.homeTools .toolTile{min-height:84px}.homeTools .toolTile strong{font-size:8px}.homeDashboard{grid-template-columns:1fr}.quickPanel{grid-column:1;grid-row:auto}.projectsPanel,.storagePanel{grid-column:1;grid-row:auto}.quickAction{font-size:12px}}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
-<header class="appHeader">
-  <a class="menuLink" href="#projectLibrary" aria-label="Go to projects">☰</a>
-  <div class="brandWrap"><div class="brand"><span class="brandMark">▷</span><span>SHORTVERSE</span><em>AI Studio</em></div></div>
-  <div class="backendPill" id="backendIndicator" role="status" aria-live="polite"><i></i><span>Checking backend…</span></div>
-  <a class="profileLink" href="#settingsWorkspace" aria-label="Settings">●</a>
+<header class="appHeader" id="homeTop">
+  <a class="menuLink" href="#projectLibrary" aria-label="Projects">☰</a>
+  <div class="brandWrap">
+    <div class="brand"><img class="brandLogo" src="./shortverse-logo.svg" alt="SHORTVERSE AI Studio logo"><span>SHORTVERSE <em>AI Studio</em></span></div>
+    <p class="brandTagline">Story to Video • AI Images • Voice • Edit • Export</p>
+  </div>
+  <a class="proPill" href="#settingsWorkspace" aria-label="Pro features">♛ Pro</a>
+  <a class="profileLink" href="#settingsWorkspace" aria-label="Profile and settings">●</a>
 </header>
 <section class="hero panel">
-  <div class="heroCopy"><h2>Turn your story<br>into a <span>video</span></h2><p class="sub">Script → Scenes → Storyboard → Edit → Export</p><a class="primaryLink" href="#storyWorkspace">＋ Create New Project</a></div>
-  <div class="heroArt" aria-hidden="true"><img src="https://upload.flaq.ai/res/blog/2026/07/09/seedance20CinematicSceneGeneration.png" alt=""><span class="heroCaption">YOUR STORY. YOUR FILM.</span></div>
+  <div class="heroCopy"><h2>Script to <span>Video</span></h2><p class="sub">Apni Story likho, AI se<br>Complete Video banao</p><a class="primaryLink" href="#storyWorkspace">＋ New Project</a></div>
+  <div class="heroArt" aria-hidden="true"><img src="https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=900&q=85" alt=""><span class="heroCaption">AI VIDEO</span></div>
 </section>
-
+<nav class="toolGrid homeTools" aria-label="Studio tools">
+  <a class="toolTile featured" href="#storyWorkspace"><span class="toolIcon">▣</span><strong>Script to Video</strong></a>
+  <a class="toolTile" href="#referenceWorkspace"><span class="toolIcon">▧</span><strong>AI Images</strong><small>(Storyboard)</small></a>
+  <a class="toolTile" href="#aiVideoGenerator"><span class="toolIcon">◧</span><strong>AI Video</strong><small>(Scene Generate)</small></a>
+  <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">♫</span><strong>AI Voice</strong><small>(TTS / Dubbing)</small></a>
+  <a class="toolTile" href="#editorWorkspace"><span class="toolIcon">✂</span><strong>Video Editor</strong><small>(Multitrack)</small></a>
+  <a class="toolTile" href="#thumbnailWorkspace"><span class="toolIcon">▧</span><strong>Thumbnail Maker</strong></a>
+  <a class="toolTile" href="#projectCharacterBible"><span class="toolIcon">♙</span><strong>Character Builder</strong></a>
+  <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">♫</span><strong>Background Music</strong></a>
+  <a class="toolTile" href="#referenceWorkspace"><span class="toolIcon">▱</span><strong>Assets Library</strong><small>(Images • Videos • SFX)</small></a>
+  <a class="toolTile" href="#render"><span class="toolIcon">⇧</span><strong>Export</strong><small>(MP4 / 9:16 / 16:9)</small></a>
+</nav>
+<div class="homeDashboard">
+  <section class="homePanel projectsPanel" id="projectLibrary">
+    <div class="sectionHeading"><h2>◷ Recent Projects</h2><a href="#projectList">View All ›</a></div>
+    <div class="projectActions"><button id="refreshProjects" class="secondary">Refresh</button><label class="tag" for="restoreFile">Restore ZIP</label><input id="restoreFile" type="file" accept=".zip,application/zip"><button id="restoreProject" class="secondary">Import ZIP</button></div>
+    <div id="projectList" class="projectGrid sub">Saved projects load karne ke liye Refresh dabao.</div>
+  </section>
+  <aside class="homePanel quickPanel">
+    <div class="sectionHeading"><h2>⚡ AI Quick Tools</h2></div>
+    <a class="quickAction" href="#storyWorkspace"><span>▤</span>Generate Script</a>
+    <a class="quickAction" href="#storyWorkspace"><span>▦</span>Scene Breakdown</a>
+    <a class="quickAction" href="#referenceWorkspace"><span>▧</span>Auto Storyboard</a>
+    <a class="quickAction purple" href="#editorWorkspace"><span>⚙</span>Auto Edit &amp; Render</a>
+  </aside>
+  <section class="homePanel storagePanel">
+    <div class="storageHeading"><span>☁</span><strong>Project Storage</strong><small>Local / server storage</small></div>
+    <div class="storageNote">Your saved projects and media are managed by the connected backend.</div>
+  </section>
+</div>
+<nav class="bottomNav" aria-label="Main navigation">
+  <a href="#homeTop"><span>⌂</span>Home</a>
+  <a href="#projectLibrary"><span>▱</span>Projects</a>
+  <a class="createNav" href="#storyWorkspace"><span>＋</span>Create</a>
+  <a href="#thumbnailWorkspace"><span>▦</span>Templates</a>
+  <a href="#settingsWorkspace"><span>♙</span>Profile</a>
+</nav>
 <section class="panel" id="aiVideoGenerator" style="border-color:#9b68ff;background:linear-gradient(145deg,#211743,#10182d)">
  <span class="eyebrow">CORE FEATURE · TEXT TO VIDEO</span>
  <h2 style="font-size:24px;margin:8px 0">AI Video Generator</h2>
