@@ -59,6 +59,7 @@ class TimelineClip(BaseModel):
     video_transition: str = Field(default="cut", pattern=r"^(cut|fade)$")
     transition_duration: float = Field(default=0.4, ge=0.1, le=3)
     keyframe_easing: str = Field(default="linear", pattern=r"^(linear|ease_in|ease_out|ease_in_out)$")
+    group_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     keyframes: list[TimelineKeyframe] = Field(default_factory=list, max_length=30)
 
     @classmethod
