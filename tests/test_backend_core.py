@@ -30,21 +30,21 @@ class StoryboardCoreTests(unittest.TestCase):
         self.assertIn("Zaid", anchor)
 
     def test_scene_character_selection_includes_only_named_character(self):
-        bible = "Zaid: navy coat, short black hair\\nAmina: red scarf, long dark hair"
+        bible = "Zaid: navy coat, short black hair\nAmina: red scarf, long dark hair"
         selected = character_details_for_scene(bible, "Zaid enters the palace.")
         self.assertEqual(selected, "Zaid: navy coat, short black hair")
 
     def test_scene_character_selection_includes_multiple_named_characters(self):
-        bible = "Zaid: navy coat\\nAmina: red scarf\\nKing: gold crown"
+        bible = "Zaid: navy coat\nAmina: red scarf\nKing: gold crown"
         selected = character_details_for_scene(bible, "Amina meets Zaid.")
-        self.assertEqual(selected, "Zaid: navy coat\\nAmina: red scarf")
+        self.assertEqual(selected, "Zaid: navy coat\nAmina: red scarf")
 
     def test_scene_character_selection_falls_back_when_no_name_matches(self):
-        bible = "Zaid: navy coat\\nAmina: red scarf"
+        bible = "Zaid: navy coat\nAmina: red scarf"
         self.assertEqual(character_details_for_scene(bible, "The palace is empty."), bible)
 
     def test_scene_character_matching_is_case_insensitive_and_not_substring_based(self):
-        bible = "Ann: blue dress\\nAnna: green dress"
+        bible = "Ann: blue dress\nAnna: green dress"
         self.assertEqual(character_details_for_scene(bible, "ANNA walks in."), "Anna: green dress")
 
     def test_unstructured_character_bible_is_preserved(self):
@@ -183,7 +183,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         content = response.content.decode("utf-8-sig")
         self.assertIn("1\n00:00:00,000 --> 00:00:05,000\nFirst scene", content)
         self.assertIn("2\n00:00:05,000 --> 00:00:11,000\nSecond scene", content)
-        self.assertNotIn("\\\n", content)
+        self.assertNotIn("\\n", content)
 
     def test_multitrack_defaults_and_persisted_overlapping_clips(self):
         response = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks")
