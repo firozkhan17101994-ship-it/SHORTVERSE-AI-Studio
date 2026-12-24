@@ -49,7 +49,7 @@ class VideoGenerationTests(unittest.TestCase):
 
     def test_direct_mp4_response_is_saved_and_job_completes(self):
         job_id = "b" * 32
-        mp4 = b"\\x00\\x00\\x00\\x18ftypisom" + b"0" * 4096
+        mp4 = b"\x00\x00\x00\x18ftypisom" + b"0" * 4096
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video",
             "allowed_durations": [4],
