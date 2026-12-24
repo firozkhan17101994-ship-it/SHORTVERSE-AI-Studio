@@ -70,6 +70,14 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("ensureKeyframePair", html)
         self.assertIn("clip.keyframes.push({...clip.keyframes[0],time:endTime})", html)
 
+    def test_editor_workspace_has_sticky_mobile_navigation(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("class=\"editorNav\"", html)
+        self.assertIn("href=\"#scenesArea\"", html)
+        self.assertIn("href=\"#multitrackPanel\"", html)
+        self.assertIn("position:sticky;top:0", html)
+        self.assertIn("@media(max-width:480px)", html)
+
     def test_recent_projects_use_cards_and_open_editor_on_selection(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("row.className='projectCard'", html)
