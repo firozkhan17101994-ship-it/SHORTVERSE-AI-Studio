@@ -112,6 +112,14 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_android_manifest_uses_branded_vector_launcher_icon(self):
+        manifest = Path("mobile_app/android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        icon = Path("mobile_app/android/app/src/main/res/drawable/shortverse_icon.xml").read_text(encoding="utf-8")
+        self.assertIn('android:icon="@drawable/shortverse_icon"', manifest)
+        self.assertIn('android:viewportWidth="48"', icon)
+        self.assertIn("#7048F5", icon)
+        self.assertIn("#FFFFFF", icon)
+
     def test_private_backend_access_key_can_be_saved_and_sent_with_api_requests(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="accessKey"', html)
