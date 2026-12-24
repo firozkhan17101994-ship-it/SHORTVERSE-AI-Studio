@@ -402,6 +402,12 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("unique across the entire timeline", response.json()["detail"])
 
+    def test_multitrack_render_rejects_unsupported_export_quality(self):
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/render", json={"quality": "4k"}
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_multitrack_render_rejects_empty_timeline(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         for track in tracks:
