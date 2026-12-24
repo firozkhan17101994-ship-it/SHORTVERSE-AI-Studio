@@ -392,7 +392,7 @@ def run_ai_video_job(job_id: str, request_data: dict):
         response = requests.get(endpoint, params={
             "model":requested_model,
             "duration":request_data["duration"],
-            "aspect_ratio":request_data["aspect_ratio"]
+            "aspectRatio":request_data["aspect_ratio"]
         }, headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 900))
         response.raise_for_status()
         content_type = response.headers.get("content-type","").lower()
