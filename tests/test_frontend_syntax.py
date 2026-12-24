@@ -33,6 +33,12 @@ class InlineScriptExtractor(HTMLParser):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for frontend syntax validation")
 class FrontendSyntaxTests(unittest.TestCase):
+    def test_multitrack_audio_clip_draws_waveform_in_timeline(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("Audio clip waveform", html)
+        self.assertIn("waveformUrl", html)
+        self.assertIn("waveContext.fillStyle='#60a5fa'", html)
+
     def test_audio_preview_decodes_and_draws_waveform(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("Audio waveform preview", html)
