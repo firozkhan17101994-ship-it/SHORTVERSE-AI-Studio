@@ -112,6 +112,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
+        source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("setAllowFileAccessFromFileURLs(false)", source)
+        self.assertIn("setAllowUniversalAccessFromFileURLs(false)", source)
+        self.assertIn("WebSettings.MIXED_CONTENT_NEVER_ALLOW", source)
+        self.assertIn("setSafeBrowsingEnabled(true)", source)
+
     def test_android_manifest_uses_branded_vector_launcher_icon(self):
         manifest = Path("mobile_app/android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
         icon = Path("mobile_app/android/app/src/main/res/drawable/shortverse_icon.xml").read_text(encoding="utf-8")
