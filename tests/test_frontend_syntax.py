@@ -157,8 +157,8 @@ class FrontendSyntaxTests(unittest.TestCase):
 
     def test_android_version_is_incremented_for_current_release(self):
         gradle = Path("mobile_app/android/app/build.gradle").read_text(encoding="utf-8")
-        self.assertIn("versionCode 2", gradle)
-        self.assertIn("versionName '1.1'", gradle)
+        self.assertIn("versionCode 3", gradle)
+        self.assertIn("versionName '1.2'", gradle)
 
     def test_android_manifest_uses_branded_vector_launcher_icon(self):
         manifest = Path("mobile_app/android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
