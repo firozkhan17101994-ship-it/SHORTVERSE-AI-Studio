@@ -121,11 +121,20 @@ class VideoGenerationTests(unittest.TestCase):
 
     def test_oversized_provider_video_is_rejected(self):
         job_id = "g" * 32
-        oversized_mp4 = bytes([0, 0, 0, 24]) + b"ftypisom" + b"0" * api.MAX_VIDEO_BYTES
+
+        class OversizedStreamingResponse(FakeVideoResponse):
+            def iter_content(self, chunk_size):
+                yield bytes([0, 0, 0, 24]) + b"ftypisom"
+                chunk = b"0" * chunk_size
+                remaining = api.MAX_VIDEO_BYTES
+                while remaining > 0:
+                    yield chunk
+                    remaining -= len(chunk)
+
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video", "allowed_durations": [4],
             "aspect_ratios": ["9:16"],
-        }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(oversized_mp4)):
+        }]), patch.object(api.requests, "get", return_value=OversizedStreamingResponse(b"")):
             api.run_ai_video_job(job_id, {
                 "model": "publisher/free-video", "duration": 4,
                 "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
@@ -134,7 +143,7 @@ class VideoGenerationTests(unittest.TestCase):
         state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
         self.assertFalse(target.exists())
         self.assertEqual(state["status"], "failed")
-        self.assertIn("20 MB", state["message"])
+        self.assertIn("300 MB", state["message"])
 
 
     def test_image_to_video_passes_start_frame_url_to_provider(self):
