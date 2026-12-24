@@ -145,6 +145,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("./index.html", worker)
         self.assertIn("status: 503", worker)
 
+    def test_story_draft_autosaves_locally_after_edits(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="draftStatus"', html)
+        self.assertIn("function persistStoryDraft(showMessage=false)", html)
+        self.assertIn("setTimeout(()=>persistStoryDraft(false),700)", html)
+        self.assertIn("localStorage.setItem('shortverse_story_draft'", html)
+        self.assertIn("persistStoryDraft(false);say('Saved story draft loaded.'", html)
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
