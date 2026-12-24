@@ -201,6 +201,40 @@ body{max-width:1180px;padding:10px 14px 104px;background:radial-gradient(ellipse
  .projectGrid{gap:8px!important}.projectCover{height:clamp(100px,26vw,155px)!important}.projectCardInfo{font-size:clamp(11px,3vw,14px)!important;padding:7px 8px 0!important}.sampleMeta{font-size:9px!important;padding:2px 8px 8px!important}
  .quickStartGrid{gap:7px!important}.quickStartCard{min-height:128px!important;border-radius:15px!important;gap:6px!important}.quickStartCard span{font-size:34px!important}.quickStartCard b{font-size:11px!important}.quickStartCard small{font-size:9px!important}
 }
+
+/* FINAL HOME: second supplied phone design; old 10-tool grid is removed */
+body{background:radial-gradient(ellipse at 50% -10%,#201c49 0,#071021 54%,#050b18 100%)!important;padding:10px 12px 100px!important;max-width:980px!important}
+.appHeader{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto 40px!important;gap:8px!important;align-items:center!important}
+.brandWrap{text-align:left!important}.brand{font-size:clamp(16px,4vw,26px)!important}.brandTagline{font-size:clamp(8px,1.8vw,12px)!important}
+.proPill{display:none!important}.backendPill{display:inline-flex!important}
+.hero{min-height:300px!important;padding:20px 18px!important;border-radius:22px!important;background:linear-gradient(90deg,#10142b 0%,#171c39 48%,#11182d 100%)!important}
+.heroCopy{max-width:63%!important}.heroCopy h2{font-size:clamp(28px,5vw,44px)!important;line-height:1.08!important}
+.heroCopy .sub{font-size:clamp(13px,2vw,19px)!important;max-width:100%!important}
+.heroArt{width:47%!important;min-height:300px!important;border:0!important;border-radius:0 18px 18px 0!important;transform:none!important;background:linear-gradient(90deg,#10142b66,transparent),url('./hero-scene.jpg') center/cover!important;box-shadow:none!important}
+.heroArt img{display:none!important}.heroCaption{right:6%!important;bottom:18px!important;border-radius:30px!important;padding:10px 20px!important;font-size:clamp(13px,2vw,20px)!important;background:#0b1024ed!important}
+.formatGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;margin:16px 0 26px!important}
+.formatTile{min-height:84px!important;border-radius:17px!important}.formatTile span{font-size:28px!important}.formatTile b{font-size:clamp(11px,1.5vw,16px)!important}.formatTile small{font-size:clamp(10px,1.2vw,13px)!important}
+.homeTools{display:none!important}
+.recentProjectsFinal{margin:18px 0 24px!important}.recentProjectsFinal .sectionHeading h2,.quickStartSection .sectionHeading h2{font-size:clamp(20px,3vw,28px)!important}
+.projectActions{display:none!important}
+.finalProjectGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.finalProjectGrid .projectCard{border-radius:15px!important;overflow:hidden!important;padding:0!important;background:#17233b!important}
+.finalProjectGrid .projectCover{width:100%!important;height:clamp(125px,20vw,200px)!important;object-fit:cover!important;border-radius:14px 14px 0 0!important}
+.finalProjectGrid .projectCardInfo{padding:9px 12px 2px!important;font-size:clamp(13px,1.7vw,18px)!important}
+.finalProjectGrid .row{padding:0 12px 10px!important}
+.quickStartSection{margin:26px 0 30px!important}.quickStartGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+.quickStartCard{min-height:165px!important;border-radius:22px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:8px!important;text-align:center!important}
+.quickStartCard span{font-size:48px!important}.quickStartCard b{font-size:clamp(14px,2vw,20px)!important}.quickStartCard small{font-size:clamp(11px,1.5vw,15px)!important}
+.bottomNav{grid-template-columns:repeat(4,1fr)!important}
+@media(max-width:650px){
+ body{padding:8px 10px 92px!important}
+ .appHeader{grid-template-columns:34px minmax(0,1fr) 34px!important}.backendPill{display:none!important}
+ .hero{min-height:320px!important;padding:16px 12px!important}.heroCopy{max-width:66%!important}.heroCopy h2{font-size:clamp(25px,6.4vw,37px)!important}.heroCopy .sub{font-size:clamp(12px,3vw,15px)!important}
+ .heroArt{width:46%!important;min-height:320px!important}.heroCaption{font-size:12px!important;padding:9px 14px!important}
+ .formatGrid{gap:7px!important;margin:14px 0 22px!important}.formatTile{min-height:88px!important;padding:7px 3px!important}
+ .finalProjectGrid{gap:8px!important}.finalProjectGrid .projectCover{height:clamp(105px,26vw,165px)!important}.finalProjectGrid .projectCardInfo{font-size:12px!important;padding:7px 8px 2px!important}
+ .quickStartGrid{gap:8px!important}.quickStartCard{min-height:142px!important;padding:8px 4px!important}.quickStartCard span{font-size:36px!important}.quickStartCard b{font-size:12px!important}.quickStartCard small{font-size:10px!important}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader" id="homeTop">
   <a class="menuLink" href="#projectLibrary" aria-label="Projects">☰</a>
@@ -221,51 +255,22 @@ body{max-width:1180px;padding:10px 14px 104px;background:radial-gradient(ellipse
 <a class="formatTile" href="#storyWorkspace"><span>▭</span><b>16:9 Video</b><small>(Wide)</small></a>
 <a class="formatTile timelineTile" href="#editorWorkspace"><span>▱</span><b>Multitrack</b><small>Timeline</small></a>
 </nav>
-<nav class="toolGrid homeTools" aria-label="Studio tools" style="display:none">
-  <a class="toolTile featured" href="#storyWorkspace"><span class="toolIcon">▣</span><strong>Script to Video</strong></a>
-  <a class="toolTile" href="#referenceWorkspace"><span class="toolIcon">▧</span><strong>AI Images</strong><small>(Storyboard)</small></a>
-  <a class="toolTile" href="#aiVideoGenerator"><span class="toolIcon">◧</span><strong>AI Video</strong><small>(Scene Generate)</small></a>
-  <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">♫</span><strong>AI Voice</strong><small>(TTS / Dubbing)</small></a>
-  <a class="toolTile" href="#editorWorkspace"><span class="toolIcon">✂</span><strong>Video Editor</strong><small>(Multitrack)</small></a>
-  <a class="toolTile" href="#thumbnailWorkspace"><span class="toolIcon">▧</span><strong>Thumbnail Maker</strong></a>
-  <a class="toolTile" href="#projectCharacterBible"><span class="toolIcon">♙</span><strong>Character Builder</strong></a>
-  <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">♫</span><strong>Background Music</strong></a>
-  <a class="toolTile" href="#referenceWorkspace"><span class="toolIcon">▱</span><strong>Assets Library</strong><small>(Images • Videos • SFX)</small></a>
-  <a class="toolTile" href="#render"><span class="toolIcon">⇧</span><strong>Export</strong><small>(MP4 / 9:16 / 16:9)</small></a>
-</nav>
-<div class="homeDashboard">
-  <section class="homePanel projectsPanel" id="projectLibrary">
-    <div class="sectionHeading"><h2>◷ Recent Projects</h2><a href="#projectList">View All ›</a></div>
-    <div class="projectActions"><button id="refreshProjects" class="secondary">Refresh</button><label class="tag" for="restoreFile">Restore ZIP</label><input id="restoreFile" type="file" accept=".zip,application/zip"><button id="restoreProject" class="secondary">Import ZIP</button></div>
-    <div id="projectList" class="projectGrid sub"></div>
-  </section>
-  <aside class="homePanel quickPanel" style="display:none">
-    <div class="sectionHeading"><h2>⚡ AI Quick Tools</h2></div>
-    <a class="quickAction" href="#storyWorkspace"><span>▤</span>Generate Script</a>
-    <a class="quickAction" href="#storyWorkspace"><span>▦</span>Scene Breakdown</a>
-    <a class="quickAction" href="#referenceWorkspace"><span>▧</span>Auto Storyboard</a>
-    <a class="quickAction purple" href="#editorWorkspace"><span>⚙</span>Auto Edit &amp; Render</a>
-  </aside>
-  <section class="homePanel storagePanel" style="display:none">
-    <div class="storageHeading"><span>☁</span><strong>Storage</strong><small>Local / server storage</small></div>
-    <div class="storageNote">Storage usage will appear here when the backend reports it.</div>
-  </section>
-</div>
-</div>
+
+<section class="recentProjectsFinal" id="projectLibrary">
+ <div class="sectionHeading"><h2>◷ Recent Projects</h2><a href="#projectList">View All ›</a></div>
+ <div class="projectActions"><button id="refreshProjects" class="secondary">Refresh</button><label class="tag" for="restoreFile">Restore ZIP</label><input id="restoreFile" type="file" accept=".zip,application/zip"><button id="restoreProject" class="secondary">Import ZIP</button></div>
+ <div id="projectList" class="projectGrid finalProjectGrid"></div>
+</section>
 <section class="quickStartSection">
-<div class="sectionHeading"><h2>⚡ Quick Start</h2></div>
-<div class="quickStartGrid">
-<a class="quickStartCard blue" href="#referenceWorkspace"><span>▧</span><b>AI Storyboard</b><small>Script to Scenes</small></a>
-<a class="quickStartCard purple" href="#editorWorkspace"><span>🎬</span><b>Open Editor</b><small>Edit &amp; Animate</small></a>
-<a class="quickStartCard teal" href="#audioWorkspace"><span>♬</span><b>Voice &amp; Audio</b><small>AI Voice, Music, SFX</small></a>
-</div>
+ <div class="sectionHeading"><h2>⚡ Quick Start</h2></div>
+ <div class="quickStartGrid">
+  <a class="quickStartCard blue" href="#referenceWorkspace"><span>▧</span><b>AI Storyboard</b><small>Script to Scenes</small></a>
+  <a class="quickStartCard purple" href="#editorWorkspace"><span>🎬</span><b>Open Editor</b><small>Edit &amp; Animate</small></a>
+  <a class="quickStartCard teal" href="#audioWorkspace"><span>♬</span><b>Voice &amp; Audio</b><small>AI Voice, Music, SFX</small></a>
+ </div>
 </section>
 <nav class="bottomNav" aria-label="Main navigation">
-  <a href="#homeTop"><span>⌂</span>Home</a>
-  <a href="#projectLibrary"><span>▱</span>Projects</a>
-  <a class="createNav" href="#storyWorkspace"><span>＋</span>Create</a>
-  <a href="#thumbnailWorkspace"><span>▦</span>Templates</a>
-  <a href="#backend"><span>♙</span>Profile</a>
+ <a href="#homeTop"><span>⌂</span>Home</a><a href="#projectLibrary"><span>▱</span>Projects</a><a href="#editorWorkspace"><span>▣</span>Studio</a><a href="#backend"><span>⚙</span>Settings</a>
 </nav>
 <section class="panel" id="aiVideoGenerator" style="border-color:#9b68ff;background:linear-gradient(145deg,#211743,#10182d)">
  <span class="eyebrow">CORE FEATURE · TEXT TO VIDEO</span>
