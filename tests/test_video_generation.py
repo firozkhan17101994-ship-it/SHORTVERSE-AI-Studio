@@ -69,5 +69,54 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["size_bytes"], len(mp4))
 
 
+
+    def test_json_base64_mp4_response_is_saved_and_job_completes(self):
+        job_id = "c" * 32
+        import base64
+
+        mp4 = bytes([0, 0, 0, 24]) + b"ftypisom" + b"1" * 4096
+
+        class JsonVideoResponse(FakeVideoResponse):
+            def __init__(self, body):
+                super().__init__(json.dumps(body).encode(), "application/json")
+                self.body = body
+
+            def json(self):
+                return self.body
+
+        response = JsonVideoResponse({"data": [{"b64_json": base64.b64encode(mp4).decode()}]})
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video",
+            "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get", return_value=response) as provider:
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
+            })
+
+        target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(provider.call_count, 1)
+        self.assertEqual(target.read_bytes(), mp4)
+        self.assertEqual(state["status"], "completed")
+
+    def test_invalid_provider_payload_never_creates_downloadable_mp4(self):
+        job_id = "d" * 32
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video",
+            "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(b"not-an-mp4" * 500)):
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
+            })
+
+        target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertFalse(target.exists())
+        self.assertEqual(state["status"], "failed")
+
 if __name__ == "__main__":
     unittest.main()
