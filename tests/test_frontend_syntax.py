@@ -84,6 +84,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("className='projectCardInfo'", html)
         self.assertIn("scrollIntoView({behavior:'smooth',block:'start'})", html)
 
+    def test_media_rights_log_can_be_exported_as_txt(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="exportRightsNotes"', html)
+        self.assertIn("SHORTVERSE-media-rights-log.txt", html)
+        self.assertIn("new Blob([content]", html)
+
     def test_media_rights_log_saves_source_and_license_notes_locally(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="rightsNotes"', html)
