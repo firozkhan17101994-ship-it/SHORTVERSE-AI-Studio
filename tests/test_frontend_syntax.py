@@ -148,6 +148,10 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("#7048F5", icon)
         self.assertIn("#FFFFFF", icon)
 
+    def test_known_backend_url_is_preconfigured_for_first_launch(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="backend" type="url" value="https://shortverse-ai-studio.onrender.com"', html)
+
     def test_private_backend_access_key_can_be_saved_and_sent_with_api_requests(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="accessKey"', html)
