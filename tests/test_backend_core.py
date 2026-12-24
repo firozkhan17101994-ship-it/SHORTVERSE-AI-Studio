@@ -1359,6 +1359,35 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertFalse((self.out.parent / "outside.txt").exists())
 
 
+class ManualStoryboardFallbackTests(unittest.TestCase):
+    def test_storyboard_without_provider_creates_manual_image_placeholders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(auto_producer_api, "OUT", Path(folder)), \\
+                 patch.object(auto_producer_api, "POLLINATIONS_KEY", ""), \\
+                 patch.object(auto_producer_api, "split_script", return_value=["Scene one", "Scene two", "Scene three", "Scene four"]), \\
+                 patch.object(auto_producer_api, "visual_prompt", return_value="cinematic scene"):
+                request = auto_producer_api.StoryboardRequest(script="A complete story with enough words for storyboard generation.", scene_count=4, aspect_ratio="9:16")
+                result = auto_producer_api.create_storyboard(request)
+                self.assertEqual(len(result["scenes"]), 4)
+                self.assertTrue(all(scene["status"] == "needs_image" for scene in result["scenes"]))
+                for scene in result["scenes"]:
+                    image = Path(folder) / result["job_id"] / f"scene_{scene['id']}.png"
+                    self.assertTrue(image.is_file())
+                    with Image.open(image) as opened:
+                        self.assertEqual(opened.size, (768, 1365))
+
+    def test_storyboard_renderer_blocks_unreplaced_manual_placeholders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            job_id = "b" * 32
+            project = Path(folder) / job_id
+            project.mkdir()
+            (project / "storyboard.json").write_text(json.dumps({"job_id": job_id, "scenes": [{"id": 1, "status": "needs_image"}]}), encoding="utf-8")
+            with patch.object(auto_producer_api, "OUT", Path(folder)):
+                with self.assertRaises(auto_producer_api.HTTPException) as raised:
+                    auto_producer_api.render_storyboard(job_id)
+            self.assertEqual(raised.exception.status_code, 400)
+
+
 class TimelineClipGroupingTests(unittest.TestCase):
     def test_group_id_is_preserved_when_timeline_clip_is_serialized(self):
         clip = TimelineClip(clip_id="clip-a", kind="video", start=0, duration=3, group_id="group-123")
