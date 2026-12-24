@@ -358,6 +358,38 @@ def storyboard_image(job_id: str, scene_id: int):
         raise HTTPException(404, "Scene image not found.")
     return FileResponse(image, media_type="image/png")
 
+@app.post("/api/projects/{job_id}/scenes/{scene_id}/image")
+async def upload_scene_image(job_id: str, scene_id: int, image: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    scene = next((item for item in data["scenes"] if int(item.get("id", 0)) == scene_id), None)
+    if scene is None:
+        raise HTTPException(404, "Scene not found.")
+    suffix = Path(image.filename or "").suffix.lower()
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+        raise HTTPException(400, "Upload a PNG, JPG, or WEBP scene image.")
+    payload = await read_upload_limited(image, 10 * 1024 * 1024, "Scene image")
+    from io import BytesIO
+    try:
+        with Image.open(BytesIO(payload)) as source:
+            source.verify()
+        with Image.open(BytesIO(payload)) as source:
+            if source.width < 64 or source.height < 64 or source.width > 8192 or source.height > 8192:
+                raise HTTPException(400, "Scene image dimensions must be between 64 and 8192 pixels.")
+            source.load()
+            converted = source.convert("RGB")
+            target = folder / f"scene_{scene_id}.png"
+            temporary = target.with_name(target.name + ".tmp")
+            converted.save(temporary, format="PNG", optimize=True)
+            temporary.replace(target)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400, f"Invalid scene image: {exc}") from exc
+    scene["status"] = "uploaded"
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "uploaded", "scene_id": scene_id, "filename": target.name, "image_url": f"/api/storyboard/{job_id}/image/{scene_id}"}
+
+
 @app.patch("/api/storyboard/{job_id}/scenes/{scene_id}")
 def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
     folder, data = load_project(job_id)
