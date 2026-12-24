@@ -393,16 +393,36 @@ def run_ai_video_job(job_id: str, request_data: dict):
             "model":requested_model,
             "duration":request_data["duration"],
             "aspectRatio":request_data["aspect_ratio"]
-        }, headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 900))
+        }, headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300))
         response.raise_for_status()
         content_type = response.headers.get("content-type","").lower()
         payload = response.content
-        if "video/" not in content_type and not payload[:32].lstrip().startswith(b"\x00\x00"):
-            raise RuntimeError("Video provider did not return an MP4/video response.")
-        if len(payload) < 2048:
-            raise RuntimeError("Video provider returned an empty or incomplete video.")
+        # Support direct MP4 responses and JSON-wrapped provider results.
+        if "json" in content_type or payload[:1] in (b"{", b"["):
+            try:
+                import base64
+                body = response.json()
+                items = body if isinstance(body, list) else body.get("data", [])
+                item = items[0] if items and isinstance(items[0], dict) else body
+                encoded = item.get("b64_json") or item.get("base64")
+                media_url = item.get("url") or item.get("video_url")
+                if encoded:
+                    payload = base64.b64decode(encoded, validate=True)
+                elif media_url:
+                    media_response = requests.get(media_url, timeout=(20, 120))
+                    media_response.raise_for_status()
+                    payload = media_response.content
+                else:
+                    raise RuntimeError("Provider JSON did not contain a video URL or base64 video.")
+            except (ValueError, TypeError, KeyError) as exc:
+                raise RuntimeError("Provider returned an unsupported video JSON response.") from exc
+        # MP4 uses the ISO-BMFF ftyp signature at byte offset four.
+        if len(payload) < 2048 or payload[4:8] != b"ftyp":
+            raise RuntimeError("Video provider did not return a valid MP4 file.")
         output = folder / "generated.mp4"
-        output.write_bytes(payload)
+        temporary = output.with_suffix(".mp4.tmp")
+        temporary.write_bytes(payload)
+        temporary.replace(output)
         state.update({"status":"completed","progress":100,"message":"AI video generated successfully.","filename":"generated.mp4","size_bytes":len(payload),"download_url":f"/api/video/jobs/{job_id}/download"})
     except Exception as exc:
         state.update({"status":"failed","progress":100,"message":str(exc)})
