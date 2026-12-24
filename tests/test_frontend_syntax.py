@@ -164,6 +164,10 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("shortverse_access_key", html)
         self.assertIn("X-Shortverse-Key", html)
         self.assertIn("window.fetch=(resource,options={})", html)
+        self.assertIn("target.origin===new URL(base()).origin", html)
+        self.assertIn("loadProtectedMedia(element,url)", html)
+        self.assertIn("downloadProtectedMedia(url,filename)", html)
+        self.assertIn("if(window.ShortverseNative)return", html)
 
     def test_pwa_manifest_has_installable_app_metadata(self):
         assets = FRONTEND.parent
