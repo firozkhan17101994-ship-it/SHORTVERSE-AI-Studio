@@ -112,6 +112,15 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_android_native_downloads_receive_optional_private_access_key(self):
+        source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('addJavascriptInterface', source)
+        self.assertIn('@JavascriptInterface', source)
+        self.assertIn('X-Shortverse-Key', source)
+        self.assertIn('window.ShortverseNative.setAccessKey(key)', html)
+        self.assertIn('uri.getPath().startsWith("/android_asset/")', source)
+
     def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
         self.assertIn("setAllowFileAccessFromFileURLs(false)", source)
