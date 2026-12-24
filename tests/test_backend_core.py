@@ -3,7 +3,7 @@ import subprocess
 import struct
 from types import SimpleNamespace
 
-from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, apply_character_profiles, character_details_for_scene, get_character_anchor, split_script, visual_prompt
+from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, apply_character_profiles, character_details_for_scene, get_character_anchor, read_upload_limited, split_script, visual_prompt
 
 
 class StoryboardCoreTests(unittest.TestCase):
@@ -1402,3 +1402,35 @@ class CharacterBibleRegenerationTests(unittest.TestCase):
         prompt = "A wide shot of a palace courtyard."
         self.assertEqual(apply_character_bible(prompt, "  "), prompt)
 
+
+
+class BoundedUploadReadTests(unittest.IsolatedAsyncioTestCase):
+    async def test_upload_reader_requests_only_limit_plus_one_byte(self):
+        class FakeUpload:
+            def __init__(self):
+                self.requested = None
+            async def read(self, size):
+                self.requested = size
+                return b"abc"
+        upload = FakeUpload()
+        payload = await read_upload_limited(upload, 3, "Test file")
+        self.assertEqual(payload, b"abc")
+        self.assertEqual(upload.requested, 4)
+
+    async def test_upload_reader_rejects_oversized_payload(self):
+        from fastapi import HTTPException
+        class FakeUpload:
+            async def read(self, size):
+                return b"abcd"
+        with self.assertRaises(HTTPException) as raised:
+            await read_upload_limited(FakeUpload(), 3, "Test file")
+        self.assertEqual(raised.exception.status_code, 413)
+
+    async def test_upload_reader_rejects_empty_payload(self):
+        from fastapi import HTTPException
+        class FakeUpload:
+            async def read(self, size):
+                return b""
+        with self.assertRaises(HTTPException) as raised:
+            await read_upload_limited(FakeUpload(), 3, "Test file")
+        self.assertEqual(raised.exception.status_code, 413)
