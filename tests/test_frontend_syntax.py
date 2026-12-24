@@ -112,6 +112,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_storyboard_scene_has_manual_image_upload_control(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("Use uploaded image for this scene", html)
+        self.assertIn("/scenes/'+s.id+'/image", html)
+        self.assertIn("image/png,image/jpeg,image/webp", html)
+        self.assertIn("sceneImageFile", html)
+
     def test_android_native_downloads_receive_optional_private_access_key(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
         html = FRONTEND.read_text(encoding="utf-8")
