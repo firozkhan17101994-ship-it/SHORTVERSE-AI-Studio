@@ -483,7 +483,7 @@ def render_multitrack_timeline(job_id: str):
                     )
                 video_chain += f",setpts=PTS-STARTPTS+{start}/TB[{label}]"
                 keyframes = clip.get("keyframes", [])
-                def keyframe_expr(field, default):
+                def keyframe_expr(field, default, time_var="t"):
                     if not keyframes:
                         return str(default)
                     frames = sorted(keyframes, key=lambda frame: frame["time"])
@@ -494,14 +494,15 @@ def render_multitrack_timeline(job_id: str):
                         if t1 <= t0:
                             continue
                         v0, v1 = float(left[field]), float(right[field])
-                        interpolated = f"({v0}+({v1}-{v0})*(t-{t0})/{t1-t0})"
-                        expression = f"if(lt(t,{t1}),{interpolated},{expression})"
+                        interpolated = f"({v0}+({v1}-{v0})*({time_var}-{t0})/{t1-t0})"
+                        expression = f"if(lt({time_var},{t1}),{interpolated},{expression})"
                     first = frames[0]
-                    expression = f"if(lt(t,{first['time']}),{first[field]},{expression})"
+                    expression = f"if(lt({time_var},{first['time']}),{first[field]},{expression})"
                     return expression
                 scale_expr = keyframe_expr("scale", 1.0)
-                x_expr = f"(W-w)*{keyframe_expr('x', 0.5)}"
-                y_expr = f"(H-h)*{keyframe_expr('y', 0.5)}"
+                local_time = f"(t-{start})"
+                x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
+                y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
                 opacity_expr = keyframe_expr("opacity", 1.0)
                 video_filters.append(
                     f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
