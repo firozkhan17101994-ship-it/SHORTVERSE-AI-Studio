@@ -372,9 +372,15 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   $('startAiVideo').disabled=false;
   duration.value=[...duration.options].some(o=>o.value===oldDuration)?oldDuration:duration.options[0].value;
   const ratios=JSON.parse(model.dataset.aspectRatios||'[]');
-  const ratioChoices=ratios.length?ratios:['9:16','16:9'];
+  const ratioChoices=(ratios.length?ratios:['9:16','16:9']).filter(v=>['9:16','16:9'].includes(v));
   ratio.innerHTML='';
-  ratioChoices.forEach(v=>{const option=document.createElement('option');option.value=v;option.textContent=v+(v==='9:16'?' Shorts':v==='16:9'?' YouTube':'');ratio.append(option)});
+  ratioChoices.forEach(v=>{const option=document.createElement('option');option.value=v;option.textContent=v+(v==='9:16'?' Shorts':' YouTube');ratio.append(option)});
+  if(!ratio.options.length){
+   $('startAiVideo').disabled=true;$('startImageToVideo').disabled=true;
+   $('aiVideoStatus').textContent='Selected free model 9:16 ya 16:9 output support nahi karta. Dusra model select karein.';
+   return;
+  }
+  $('startAiVideo').disabled=false;
   ratio.value=[...ratio.options].some(o=>o.value===oldRatio)?oldRatio:ratio.options[0].value;
   $('startImageToVideo').disabled=model.dataset.startFrame!=='true';
  }
