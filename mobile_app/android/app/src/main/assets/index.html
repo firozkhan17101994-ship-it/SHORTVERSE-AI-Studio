@@ -410,8 +410,8 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
     const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
    }
    if(state.status!=='completed')throw Error(state.message||'Image-to-video generation failed');
-   const url=backend()+state.download_url;$('aiVideoPreview').src=url;$('aiVideoPreview').hidden=false;
-   $('aiVideoDownload').href=url;$('aiVideoDownload').hidden=false;
+   const url=backend()+state.download_url;await loadProtectedMedia($('aiVideoPreview'),url);$('aiVideoPreview').hidden=false;
+   $('aiVideoDownload').href='#';$('aiVideoDownload').onclick=event=>{event.preventDefault();downloadProtectedMedia(url,'SHORTVERSE-AI-Video.mp4').catch(error=>$('aiVideoStatus').textContent='Download error: '+error.message)};$('aiVideoDownload').hidden=false;
    $('aiVideoStatus').textContent='Image-to-video ready · '+Math.round((state.size_bytes||0)/1024)+' KB';
   }catch(e){$('aiVideoStatus').textContent='Image-to-video error: '+e.message}
   finally{btn.disabled=false}
@@ -433,8 +433,8 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
     const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
    }
    if(state.status!=='completed')throw Error(state.message||'AI video generation failed');
-   const url=backend()+state.download_url;$('aiVideoPreview').src=url;$('aiVideoPreview').hidden=false;
-   $('aiVideoDownload').href=url;$('aiVideoDownload').hidden=false;
+   const url=backend()+state.download_url;await loadProtectedMedia($('aiVideoPreview'),url);$('aiVideoPreview').hidden=false;
+   $('aiVideoDownload').href='#';$('aiVideoDownload').onclick=event=>{event.preventDefault();downloadProtectedMedia(url,'SHORTVERSE-AI-Video.mp4').catch(error=>$('aiVideoStatus').textContent='Download error: '+error.message)};$('aiVideoDownload').hidden=false;
    $('aiVideoStatus').textContent='AI video ready · '+Math.round((state.size_bytes||0)/1024)+' KB';
   }catch(e){$('aiVideoStatus').textContent='Generation error: '+e.message}
   finally{btn.disabled=false}
