@@ -173,6 +173,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("['change','pointerup','pointercancel','drop']", html)
         self.assertIn("host.addEventListener(type,()=>saveTimelineRecoveryDraft())", html)
 
+    def test_export_preferences_load_and_save_locally(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("loadExportPreferences();", html)
+        self.assertIn("addEventListener('change',saveExportPreferences)", html)
+        self.assertIn("shortverse_export_preferences", html)
+
     def test_multitrack_export_uses_selected_quality(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("quality:$('exportQuality').value||'720p'", html)
