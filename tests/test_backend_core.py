@@ -226,6 +226,35 @@ class ProjectLifecycleTests(unittest.TestCase):
         audio_clip = next(clip for track in plan["tracks"] for clip in track["clips"] if clip["clip_id"] == "uploaded-audio")
         self.assertEqual(audio_clip["asset_url"], f"/api/projects/{self.job_id}/timeline/assets/{filename}")
 
+    def test_timeline_rejects_keyframes_outside_clip_duration(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "bad-keyframe-time", "kind": "video", "start": 0, "duration": 1,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframes": [{"time": 1.5, "x": 0.5, "y": 0.5, "scale": 1, "opacity": 1}]
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("outside its duration", response.json()["detail"])
+
+    def test_timeline_rejects_non_increasing_keyframe_times(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "unordered-keyframes", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "", "asset": "",
+            "keyframes": [
+                {"time": 1, "x": 0.2, "y": 0.5, "scale": 1, "opacity": 1},
+                {"time": 0.5, "x": 0.8, "y": 0.5, "scale": 1.5, "opacity": 1}
+            ]
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        response = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("strictly increasing", response.json()["detail"])
+
     def test_timeline_rejects_duplicate_clip_ids_across_tracks(self):
         tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
         tracks[0]["clips"] = [{
