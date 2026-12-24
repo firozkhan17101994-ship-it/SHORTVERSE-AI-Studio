@@ -83,6 +83,23 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.patch_out.stop()
         self.temp.cleanup()
 
+    def test_character_bible_can_be_updated_and_persists(self):
+        response = self.client.patch(
+            f"/api/projects/{self.job_id}/character-bible",
+            json={"character_description": "  Zaid: 28, navy coat, short black hair.  "},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["character_description"], "Zaid: 28, navy coat, short black hair.")
+        loaded = self.client.get(f"/api/projects/{self.job_id}")
+        self.assertEqual(loaded.json()["character_description"], "Zaid: 28, navy coat, short black hair.")
+
+    def test_character_bible_rejects_more_than_2000_characters(self):
+        response = self.client.patch(
+            f"/api/projects/{self.job_id}/character-bible",
+            json={"character_description": "x" * 2001},
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_project_read_and_rename(self):
         response = self.client.get(f"/api/projects/{self.job_id}")
         self.assertEqual(response.status_code, 200)
