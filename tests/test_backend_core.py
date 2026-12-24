@@ -1303,6 +1303,17 @@ class ProjectLifecycleTests(unittest.TestCase):
         response = self.client.get(f"/api/projects/{self.job_id}/scenes/1/audio/waveform")
         self.assertEqual(response.status_code, 404)
 
+    def test_optional_access_key_protects_project_api_but_keeps_health_public(self):
+        with patch.object(auto_producer_api, "ACCESS_KEY", "test-secret"):
+            health = self.client.get("/health")
+            self.assertEqual(health.status_code, 200)
+            denied = self.client.get("/api/projects")
+            self.assertEqual(denied.status_code, 401)
+            wrong = self.client.get("/api/projects", headers={"X-Shortverse-Key": "wrong"})
+            self.assertEqual(wrong.status_code, 401)
+            allowed = self.client.get("/api/projects", headers={"X-Shortverse-Key": "test-secret"})
+            self.assertEqual(allowed.status_code, 200)
+
     def test_restore_rejects_zip_path_traversal(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
