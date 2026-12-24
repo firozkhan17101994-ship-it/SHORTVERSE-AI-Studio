@@ -385,6 +385,74 @@ class ProjectLifecycleTests(unittest.TestCase):
         red, green, blue = pixel.stdout[:3]
         self.assertGreater(blue, red + 40, f"Expected visible blue frame, got RGB {red},{green},{blue}")
 
+    def test_real_ffmpeg_mixes_two_overlapping_audio_tracks(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        ffprobe = auto_producer_api.shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg and FFprobe are required for the real media integration test.")
+        video_source = self.out / "audio-mix-video.mp4"
+        audio_sources = [self.out / "audio-mix-440.wav", self.out / "audio-mix-880.wav"]
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "color=c=green:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_source)
+        ], check=True, capture_output=True, timeout=60)
+        for frequency, source in zip((440, 880), audio_sources):
+            subprocess.run([
+                ffmpeg, "-y", "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration=1.5",
+                "-c:a", "pcm_s16le", str(source)
+            ], check=True, capture_output=True, timeout=60)
+        video_upload = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("audio-mix-video.mp4", video_source.read_bytes(), "video/mp4")},
+        )
+        self.assertEqual(video_upload.status_code, 200, video_upload.text)
+        audio_uploads = []
+        for index, source in enumerate(audio_sources):
+            response = self.client.post(
+                f"/api/projects/{self.job_id}/timeline/assets",
+                files={"asset": (source.name, source.read_bytes(), "audio/wav")},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            audio_uploads.append(response.json()["asset"])
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "audio-mix-video", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "",
+            "asset": video_upload.json()["asset"]
+        }]
+        for index, asset in enumerate(audio_uploads):
+            tracks[1]["clips"].append({
+                "clip_id": f"audio-layer-{index}", "kind": "audio", "start": 0.25,
+                "duration": 1.5, "source_in": 0, "source_out": None,
+                "scene_id": None, "content": "", "asset": asset, "volume": 0.6
+            })
+        for track in tracks[2:]:
+            track["clips"] = []
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks}
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        probe = subprocess.run([
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+            "-of", "json", str(output)
+        ], capture_output=True, text=True, check=True, timeout=30)
+        info = json.loads(probe.stdout)
+        self.assertEqual(
+            sum(stream["codec_type"] == "audio" for stream in info["streams"]), 1
+        )
+        self.assertGreater(float(info["format"]["duration"]), 1.8)
+        audio_check = subprocess.run([
+            ffmpeg, "-i", str(output), "-map", "0:a:0", "-af", "volumedetect",
+            "-f", "null", "-"
+        ], capture_output=True, text=True, timeout=30)
+        self.assertEqual(audio_check.returncode, 0, audio_check.stderr)
+        match = re.search(r"mean_volume:\s*(-?[0-9.]+) dB", audio_check.stderr)
+        self.assertIsNotNone(match, audio_check.stderr)
+        self.assertLess(float(match.group(1)), -20.0)
+
     def test_real_ffmpeg_muted_audio_track_is_excluded_from_export(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
