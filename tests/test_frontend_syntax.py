@@ -70,6 +70,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("ensureKeyframePair", html)
         self.assertIn("clip.keyframes.push({...clip.keyframes[0],time:endTime})", html)
 
+    def test_premium_homepage_sections_and_responsive_navigation_exist(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        for section in ("appHeader", "hero", "toolGrid", "projectLibrary", "storyWorkspace", "referenceWorkspace", "audioWorkspace", "editorWorkspace"):
+            self.assertIn(section, html)
+        self.assertIn("@media(min-width:720px)", html)
+        self.assertIn("href=\"#storyWorkspace\"", html)
+
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
