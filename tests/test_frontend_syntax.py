@@ -181,6 +181,8 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("target.origin===new URL(base()).origin", html)
         self.assertIn("loadProtectedMedia(element,url)", html)
         self.assertIn("downloadProtectedMedia(url,filename)", html)
+        self.assertIn("link.dataset.shortversePrepared='true'", html)
+        self.assertIn("link.dataset.shortversePrepared==='true'", html)
         self.assertIn("loadProtectedMedia(img,base()+s.image_url", html)
         self.assertIn("loadProtectedMedia(player,url)", html)
         self.assertIn("loadProtectedMedia($('renderPreview')", html)
