@@ -1,10 +1,10 @@
-import os, uuid, re, subprocess, shutil, time, json, zipfile, struct
+import os, uuid, re, subprocess, shutil, time, json, zipfile, struct, hmac
 from pathlib import Path
 from urllib.parse import quote
 import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import UploadFile, File
 from pydantic import BaseModel, Field
@@ -21,6 +21,19 @@ async def read_upload_limited(upload: UploadFile, max_bytes: int, label: str) ->
 
 app = FastAPI(title="SHORTVERSE AI Studio Backend", version="3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
+
+ACCESS_KEY = os.getenv("SHORTVERSE_ACCESS_KEY", "").strip()
+
+@app.middleware("http")
+async def optional_access_key_guard(request, call_next):
+    """Protect project APIs when an owner-configured access key is enabled."""
+    path = request.url.path
+    public_path = path in ("/", "/health") or path == "/app" or path.startswith("/app/")
+    if ACCESS_KEY and not public_path and request.method != "OPTIONS":
+        supplied = request.headers.get("x-shortverse-key", "")
+        if not hmac.compare_digest(supplied, ACCESS_KEY):
+            return JSONResponse(status_code=401, content={"detail": "A valid SHORTVERSE access key is required."})
+    return await call_next(request)
 
 # Serve the installable PWA shell from /app while keeping API routes at the root.
 STUDIO_ASSETS = Path(__file__).parent / "mobile_app" / "android" / "app" / "src" / "main" / "assets"
