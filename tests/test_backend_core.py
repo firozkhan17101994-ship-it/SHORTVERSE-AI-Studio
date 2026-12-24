@@ -1378,6 +1378,21 @@ class ManualStoryboardFallbackTests(unittest.TestCase):
                     with Image.open(image) as opened:
                         self.assertEqual(opened.size, (768, 1365))
 
+    def test_ai_image_provider_failure_falls_back_to_manual_placeholders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with (
+                patch.object(auto_producer_api, "OUT", Path(folder)),
+                patch.object(auto_producer_api, "POLLINATIONS_KEY", "configured-key"),
+                patch.object(auto_producer_api, "split_script", return_value=["Scene one", "Scene two", "Scene three", "Scene four"]),
+                patch.object(auto_producer_api, "visual_prompt", return_value="cinematic scene"),
+                patch.object(auto_producer_api, "make_ai_image", side_effect=RuntimeError("provider unavailable")),
+            ):
+                request = auto_producer_api.StoryboardRequest(script="A complete story with enough words for storyboard generation.", scene_count=4, aspect_ratio="16:9")
+                result = auto_producer_api.create_storyboard(request)
+                self.assertTrue(all(scene["status"] == "needs_image" for scene in result["scenes"]))
+                for scene in result["scenes"]:
+                    self.assertTrue((Path(folder) / result["job_id"] / f"scene_{scene['id']}.png").is_file())
+
     def test_storyboard_renderer_blocks_unreplaced_manual_placeholders(self):
         with tempfile.TemporaryDirectory() as folder:
             job_id = "b" * 32
