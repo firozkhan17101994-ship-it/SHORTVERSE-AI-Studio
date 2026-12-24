@@ -379,6 +379,40 @@ def storyboard_image(job_id: str, scene_id: int):
         raise HTTPException(404, "Scene image not found.")
     return FileResponse(image, media_type="image/png")
 
+@app.post("/api/projects/{job_id}/thumbnail")
+async def save_project_thumbnail(job_id: str, thumbnail: UploadFile = File(...)):
+    folder, data = load_project(job_id)
+    if Path(thumbnail.filename or "").suffix.lower() != ".png":
+        raise HTTPException(400, "Thumbnail must be a PNG image.")
+    payload = await read_upload_limited(thumbnail, 10 * 1024 * 1024, "Thumbnail")
+    from io import BytesIO
+    try:
+        with Image.open(BytesIO(payload)) as source:
+            source.verify()
+        with Image.open(BytesIO(payload)) as source:
+            if source.format != "PNG" or source.size not in {(1280, 720), (720, 1280)}:
+                raise HTTPException(400, "Thumbnail must be 1280×720 or 720×1280 PNG.")
+            source.load()
+            target = folder / "thumbnail.png"
+            temporary = target.with_name(target.name + ".tmp")
+            source.convert("RGB").save(temporary, format="PNG", optimize=True)
+            temporary.replace(target)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400, f"Invalid thumbnail image: {exc}") from exc
+    return {"status": "saved", "download_url": f"/api/projects/{job_id}/thumbnail"}
+
+
+@app.get("/api/projects/{job_id}/thumbnail")
+def get_project_thumbnail(job_id: str):
+    folder, data = load_project(job_id)
+    target = folder / "thumbnail.png"
+    if not target.is_file():
+        raise HTTPException(404, "Thumbnail has not been created for this project.")
+    return FileResponse(target, media_type="image/png", filename="SHORTVERSE-thumbnail.png")
+
+
 @app.post("/api/projects/{job_id}/scenes/{scene_id}/image")
 async def upload_scene_image(job_id: str, scene_id: int, image: UploadFile = File(...)):
     folder, data = load_project(job_id)
