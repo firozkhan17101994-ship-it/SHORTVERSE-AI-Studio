@@ -182,9 +182,9 @@ def character_details_for_scene(character_description, scene_text):
     scene = scene_text or ""
     matched = [
         entry for name, entry in entries
-        if re.search(r"(?<!\\w)" + re.escape(name) + r"(?!\\w)", scene, flags=re.IGNORECASE)
+        if re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", scene, flags=re.IGNORECASE)
     ]
-    return "\\n".join(matched) if matched else description
+    return "\n".join(matched) if matched else description
 
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
