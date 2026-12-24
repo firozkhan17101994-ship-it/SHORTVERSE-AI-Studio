@@ -112,6 +112,14 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_private_backend_access_key_can_be_saved_and_sent_with_api_requests(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="accessKey"', html)
+        self.assertIn('id="saveAccessKey"', html)
+        self.assertIn("shortverse_access_key", html)
+        self.assertIn("X-Shortverse-Key", html)
+        self.assertIn("window.fetch=(resource,options={})", html)
+
     def test_pwa_manifest_has_installable_app_metadata(self):
         assets = FRONTEND.parent
         manifest = json.loads((assets / "manifest.webmanifest").read_text(encoding="utf-8"))
