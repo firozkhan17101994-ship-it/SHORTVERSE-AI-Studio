@@ -482,6 +482,7 @@ def render_multitrack_timeline(job_id: str):
                         f",fade=t=out:st={fade_out_start}:d={fade_duration}:alpha=1"
                     )
                 video_chain += f",setpts=PTS-STARTPTS+{start}/TB[{label}]"
+                video_filters.append(video_chain)
                 keyframes = clip.get("keyframes", [])
                 def keyframe_expr(field, default, time_var="t"):
                     if not keyframes:
