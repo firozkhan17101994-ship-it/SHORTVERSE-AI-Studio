@@ -29,7 +29,26 @@ body{max-width:980px;padding:12px 14px 92px;background:radial-gradient(ellipse a
   <div class="heroCopy"><h2>Turn your story<br>into a <span>video</span></h2><p class="sub">Script → Scenes → Storyboard → Edit → Export</p><a class="primaryLink" href="#storyWorkspace">＋ Create New Project</a></div>
   <div class="heroArt" aria-hidden="true"><img src="https://upload.flaq.ai/res/blog/2026/07/09/seedance20CinematicSceneGeneration.png" alt=""><span class="heroCaption">YOUR STORY. YOUR FILM.</span></div>
 </section>
-<nav class="formatGrid" aria-label="Create format">
+
+<section class="panel" id="aiVideoGenerator" style="border-color:#9b68ff;background:linear-gradient(145deg,#211743,#10182d)">
+ <span class="eyebrow">CORE FEATURE · TEXT TO VIDEO</span>
+ <h2 style="font-size:24px;margin:8px 0">AI Video Generator</h2>
+ <p class="sub">Apna prompt likho aur free-listed AI model se asli moving video generate karo. Paid models is list mein nahi dikhaye jayenge.</p>
+ <label class="tag" for="aiVideoPrompt">Describe the video</label>
+ <textarea id="aiVideoPrompt" rows="5" maxlength="4000" placeholder="Example: A cinematic shot of a lone warrior walking through a misty ancient city at sunrise, flowing cloak, realistic motion, slow tracking camera..."></textarea>
+ <div class="row">
+  <select id="aiVideoModel" aria-label="Free AI video model"><option value="">Loading free models…</option></select>
+  <select id="aiVideoRatio" aria-label="Video aspect ratio"><option value="9:16">9:16 Shorts</option><option value="16:9">16:9 YouTube</option></select>
+ </div>
+ <label class="tag" for="aiVideoDuration">Clip duration</label>
+ <select id="aiVideoDuration"><option value="4">4 seconds</option><option value="5">5 seconds</option><option value="6">6 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select>
+ <div class="row"><button id="refreshAiVideoModels" class="secondary" type="button">Refresh free models</button><button id="startAiVideo" type="button">Generate AI Video</button></div>
+ <p id="aiVideoStatus" class="sub" role="status" aria-live="polite">Checking free video models…</p>
+ <video id="aiVideoPreview" controls playsinline hidden style="width:100%;max-height:520px;border-radius:14px;background:#050914"></video>
+ <a id="aiVideoDownload" hidden download="SHORTVERSE-AI-Video.mp4">Download generated MP4</a>
+ <p class="tag">Free-only safeguard: model is checked against Pollinations’ live free-model catalogue before every generation. Availability and free pricing can change. Generation requires an eligible API key/account balance; no paid fallback is used.</p>
+</section>
+\n<nav class="formatGrid" aria-label="Create format">
   <a class="formatTile" href="#storyWorkspace"><span>▯</span><b>9:16 Shorts</b><small>(Vertical)</small></a>
   <a class="formatTile" href="#storyWorkspace"><span>▭</span><b>16:9 Video</b><small>(Wide)</small></a>
   <a class="formatTile" href="#editorWorkspace"><span>▱</span><b>Multitrack</b><small>Timeline</small></a>
@@ -326,4 +345,47 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   });
 }
 </script><nav class="bottomNav" aria-label="Main navigation"><a href="#"><span>⌂</span>Home</a><a href="#projectLibrary"><span>▱</span>Projects</a><a href="#editorWorkspace"><span>▣</span>Studio</a><a href="#settingsWorkspace"><span>⚙</span>Settings</a></nav>
-</body></html>
+
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const backend=()=>($('backend')?.value||'https://shortverse-ai-studio.onrender.com').replace(/\/$/,'');
+ const headers=()=>{const h={};const k=$('accessKey')?.value||localStorage.getItem('shortverse_access_key')||'';if(k)h['x-shortverse-key']=k;return h};
+ async function loadModels(){
+  const select=$('aiVideoModel');select.innerHTML='<option value="">Loading free models…</option>';
+  $('aiVideoStatus').textContent='Free AI video models load ho rahe hain…';
+  try{
+   const r=await fetch(backend()+'/api/video/models',{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Model list unavailable');
+   select.innerHTML='';
+   (d.models||[]).forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.title+(m.aspect_ratios?.length?' · '+m.aspect_ratios.join(', '):'');select.append(o)});
+   if(!select.options.length)throw Error('Abhi koi free AI video model available nahi hai.');
+   $('aiVideoStatus').textContent=(d.count||select.options.length)+' free model(s) available. Paid models hidden.';
+  }catch(e){select.innerHTML='<option value="">No free model available</option>';$('aiVideoStatus').textContent=e.message}
+ }
+ $('refreshAiVideoModels').addEventListener('click',loadModels);
+ $('startAiVideo').addEventListener('click',async()=>{
+  const prompt=$('aiVideoPrompt').value.trim(),model=$('aiVideoModel').value;
+  if(prompt.length<10)return $('aiVideoStatus').textContent='Prompt kam se kam 10 characters ka likho.';
+  if(!model)return $('aiVideoStatus').textContent='Pehle free model available hona zaroori hai.';
+  const btn=$('startAiVideo');btn.disabled=true;$('aiVideoPreview').hidden=true;$('aiVideoDownload').hidden=true;
+  try{
+   $('aiVideoStatus').textContent='AI video job submit ho raha hai…';
+   const r=await fetch(backend()+'/api/video/generate',{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify({prompt,model,duration:Number($('aiVideoDuration').value),aspect_ratio:$('aiVideoRatio').value})});
+   const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start video generation');
+   let state=d;
+   while(state.status==='queued'||state.status==='processing'){
+    $('aiVideoStatus').textContent=state.message||'AI video generate ho raha hai…';
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
+   }
+   if(state.status!=='completed')throw Error(state.message||'AI video generation failed');
+   const url=backend()+state.download_url;$('aiVideoPreview').src=url;$('aiVideoPreview').hidden=false;
+   $('aiVideoDownload').href=url;$('aiVideoDownload').hidden=false;
+   $('aiVideoStatus').textContent='AI video ready · '+Math.round((state.size_bytes||0)/1024)+' KB';
+  }catch(e){$('aiVideoStatus').textContent='Generation error: '+e.message}
+  finally{btn.disabled=false}
+ });
+ loadModels();
+})();
+</script>
+\n</body></html>
