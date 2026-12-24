@@ -120,6 +120,21 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.patch_out.stop()
         self.temp.cleanup()
 
+    def test_pwa_app_route_serves_installable_shell_and_assets(self):
+        if not auto_producer_api.STUDIO_ASSETS.is_dir():
+            self.skipTest("PWA assets are not present in this checkout")
+        app_page = self.client.get("/app/")
+        self.assertEqual(app_page.status_code, 200)
+        self.assertIn('rel="manifest"', app_page.text)
+        manifest = self.client.get("/app/manifest.webmanifest")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertEqual(manifest.json()["display"], "standalone")
+        worker = self.client.get("/app/sw.js")
+        self.assertEqual(worker.status_code, 200)
+        self.assertIn("shortverse-shell-v1", worker.text)
+        icon = self.client.get("/app/icon.svg")
+        self.assertEqual(icon.status_code, 200)
+
     def test_character_bible_can_be_updated_and_persists(self):
         response = self.client.patch(
             f"/api/projects/{self.job_id}/character-bible",
