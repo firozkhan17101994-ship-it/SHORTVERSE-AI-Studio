@@ -327,7 +327,7 @@ def root():
 def health():
     return {"status":"ok","ffmpeg":bool(shutil.which("ffmpeg")),
             "ai_images_configured":bool(POLLINATIONS_KEY),"image_model":IMAGE_MODEL if POLLINATIONS_KEY else None,
-            "storyboard_api":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":False}
+            "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":False}
 
 @app.post("/api/storyboard")
 def create_storyboard(req: StoryboardRequest):
