@@ -410,6 +410,7 @@ def get_timeline_render_plan(job_id: str):
                 "text_animation": clip.get("text_animation", "none"),
                 "video_transition": clip.get("video_transition", "cut"),
                 "transition_duration": min(float(clip.get("transition_duration", 0.4)), duration),
+                "keyframe_easing": clip.get("keyframe_easing", "linear"),
                 "keyframes": sorted([TimelineKeyframe(**frame).model_dump() for frame in clip.get("keyframes", [])], key=lambda frame: frame["time"]),
                 "asset_url": (f"/api/projects/{job_id}/timeline/assets/{Path(clip['asset']).name}" if clip.get("asset", "").startswith("timeline_assets/") else None),
             })
