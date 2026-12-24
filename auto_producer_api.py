@@ -389,6 +389,11 @@ def run_ai_video_job(job_id: str, request_data: dict):
         selected_model = next((m for m in models if (m.get("id") or m.get("name") or m.get("model")) == requested_model), None)
         if selected_model is None:
             raise RuntimeError("Selected model is not currently listed as free. Refresh the model list; no generation was submitted.")
+        if request_data.get("image_url"):
+            capabilities = selected_model.get("video_capabilities") or selected_model.get("videoCapabilities") or {}
+            supports_start_frame = capabilities.get("start_frame", capabilities.get("startFrame", False))
+            if not supports_start_frame:
+                raise RuntimeError("Selected free model does not support image-to-video start frames. Choose a model advertising start_frame support.")
         duration = int(request_data["duration"])
         allowed_durations = selected_model.get("allowed_durations") or selected_model.get("allowedDurations") or []
         minimum = selected_model.get("min_duration", selected_model.get("minDuration"))
