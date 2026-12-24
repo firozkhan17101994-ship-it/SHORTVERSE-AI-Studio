@@ -118,5 +118,24 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertEqual(state["status"], "failed")
 
+
+    def test_image_to_video_passes_start_frame_url_to_provider(self):
+        job_id = "e" * 32
+        mp4 = bytes([0, 0, 0, 24]) + b"ftypisom" + b"2" * 4096
+        image_url = "https://studio.example/api/video/input/" + ("f" * 32)
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video", "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(mp4)) as provider:
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "Animate this still with gentle camera motion",
+                "image_url": image_url,
+            })
+        self.assertEqual(provider.call_count, 1)
+        self.assertEqual(provider.call_args.kwargs["params"]["image"], image_url)
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(state["status"], "completed")
+
 if __name__ == "__main__":
     unittest.main()
