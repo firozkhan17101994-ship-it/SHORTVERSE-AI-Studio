@@ -1223,9 +1223,11 @@ def download_subtitles(job_id: str):
 
 @app.get("/download/{job_id}")
 def download(job_id: str):
-    video=OUT/job_id/"shortverse.mp4"
-    if not video.exists(): raise HTTPException(404,"Video not found")
-    return FileResponse(video,media_type="video/mp4",filename="SHORTVERSE-Short.mp4")
+    folder, data = load_project(job_id)
+    video = folder / "shortverse.mp4"
+    if not video.is_file():
+        raise HTTPException(404, "Video not found")
+    return FileResponse(video, media_type="video/mp4", filename="SHORTVERSE-Short.mp4")
 
 
 class SceneTransitionUpdate(BaseModel):
