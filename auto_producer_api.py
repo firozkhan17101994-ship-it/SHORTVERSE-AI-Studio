@@ -134,14 +134,35 @@ def visual_prompt(scene, index, total, ratio, anchor):
             f"Show this exact story moment: {scene}. Character continuity: {anchor}. "
             "One coherent moment, believable anatomy, expressive faces, no written words or collage.")
 
-def apply_character_bible(prompt, character_description):
+def character_details_for_speaker(character_description, speaker=""):
     description = (character_description or "").strip()
+    if not description:
+        return ""
+    speaker_name = (speaker or "").strip().casefold()
+    if not speaker_name:
+        return description
+    entries = []
+    for line in description.splitlines():
+        clean = line.strip()
+        if not clean:
+            continue
+        name, separator, details = clean.partition(":")
+        if separator and name.strip():
+            entries.append((name.strip().casefold(), clean))
+    for name, entry in entries:
+        if name == speaker_name:
+            return entry
+    return description
+
+def apply_character_bible(prompt, character_description, speaker=""):
+    description = character_details_for_speaker(character_description, speaker)
     if not description:
         return prompt
     marker = "PROJECT CHARACTER BIBLE (preserve these details exactly across every scene): "
     if marker in prompt:
         return prompt
-    return prompt.rstrip() + " " + marker + description
+    scope = f" for speaker {speaker.strip()}" if (speaker or "").strip() else ""
+    return prompt.rstrip() + " " + marker + description + scope
 
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
@@ -258,7 +279,7 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
         raise HTTPException(404, "Scene not found.")
     width, height = (768, 1365) if data["aspect_ratio"] == "9:16" else (1365, 768)
     image_name = f"scene_{scene_id}.png"
-    prompt = apply_character_bible(edit.visual_prompt, data.get("character_description", ""))
+    prompt = apply_character_bible(edit.visual_prompt, data.get("character_description", ""), data["scenes"][scene_index].get("speaker", ""))
     try:
         make_ai_image(prompt, folder / image_name, width, height)
     except Exception as exc:
