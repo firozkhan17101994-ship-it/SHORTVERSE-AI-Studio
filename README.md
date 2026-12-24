@@ -36,6 +36,7 @@ Then open `http://localhost:8000/` for the API root or `http://localhost:8000/ap
 ## Configuration and free-tier notes
 
 - `OUTPUT_DIR` optionally changes where generated project files are stored; the default is `/tmp/shortverse`.
+- `SHORTVERSE_ACCESS_KEY` optionally protects project APIs. Set a long random secret in the backend host, then enter the same key in the studio's **Private access key** field. `/health` and the PWA shell remain public for connection checks and app loading; project APIs require the key. The key is stored in the browser's local storage on that device.
 - `POLLINATIONS_API_KEY` is required by the current AI image provider integration. Without it, the backend reports image generation as unconfigured and storyboard image generation returns a service error.
 - `POLLINATIONS_IMAGE_MODEL` optionally selects the configured image model; the current default is `flux`.
 - Text-to-speech uses the gTTS package and depends on network access to its provider.
