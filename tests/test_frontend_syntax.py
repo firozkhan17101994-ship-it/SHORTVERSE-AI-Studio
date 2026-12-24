@@ -167,6 +167,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("An unsaved local timeline recovery copy was found.", html)
         self.assertIn("Restore it?", html)
         self.assertIn("clearTimelineRecoveryDraft(savedProjectId)", html)
+    def test_timeline_interactions_refresh_local_recovery_snapshot(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("if(!host.dataset.recoveryBound)", html)
+        self.assertIn("['change','pointerup','pointercancel','drop']", html)
+        self.assertIn("host.addEventListener(type,()=>saveTimelineRecoveryDraft())", html)
+
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
