@@ -34,6 +34,16 @@ class SceneEdit(BaseModel):
 class CharacterBibleUpdate(BaseModel):
     character_description: str = Field(default="", max_length=2000)
 
+class CharacterProfile(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: str = Field(default="", max_length=40)
+    appearance: str = Field(default="", max_length=500)
+    clothing: str = Field(default="", max_length=300)
+    role: str = Field(default="", max_length=200)
+
+class CharacterProfilesUpdate(BaseModel):
+    profiles: list[CharacterProfile] = Field(default_factory=list, max_length=30)
+
 class TimelineUpdate(BaseModel):
     durations: list[float]
 
@@ -186,6 +196,28 @@ def character_details_for_scene(character_description, scene_text):
     ]
     return "\n".join(matched) if matched else description
 
+def apply_character_profiles(prompt, profiles, scene_text):
+    """Append structured profiles for characters explicitly named in a scene."""
+    scene = scene_text or ""
+    selected = []
+    for profile in profiles or []:
+        name = str(profile.get("name", "")).strip()
+        if not name or not re.search(r"(?<!\\w)" + re.escape(name) + r"(?!\\w)", scene, flags=re.IGNORECASE):
+            continue
+        details = [
+            f"age: {profile.get('age', '').strip()}" if profile.get("age", "").strip() else "",
+            f"appearance: {profile.get('appearance', '').strip()}" if profile.get("appearance", "").strip() else "",
+            f"clothing: {profile.get('clothing', '').strip()}" if profile.get("clothing", "").strip() else "",
+            f"role: {profile.get('role', '').strip()}" if profile.get("role", "").strip() else "",
+        ]
+        selected.append(name + " (" + "; ".join(item for item in details if item) + ")")
+    if not selected:
+        return prompt
+    marker = "STRUCTURED CHARACTER PROFILES: "
+    if marker in prompt:
+        return prompt
+    return prompt.rstrip() + " " + marker + " | ".join(selected) + ". Keep these traits consistent."
+
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
         raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
@@ -305,6 +337,7 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
     width, height = (768, 1365) if data["aspect_ratio"] == "9:16" else (1365, 768)
     image_name = f"scene_{scene_id}.png"
     prompt = apply_character_bible(edit.visual_prompt, data.get("character_description", ""), data["scenes"][scene_index].get("speaker", ""))
+    prompt = apply_character_profiles(prompt, data.get("character_profiles", []), data["scenes"][scene_index].get("story_text", ""))
     try:
         make_ai_image(prompt, folder / image_name, width, height)
     except Exception as exc:
@@ -357,6 +390,22 @@ def update_character_bible(job_id: str, update: CharacterBibleUpdate):
     data["character_description"] = description
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status": "saved", "character_description": description, "characters": len(description)}
+
+@app.get("/api/projects/{job_id}/character-profiles")
+def get_character_profiles(job_id: str):
+    folder, data = load_project(job_id)
+    return {"profiles": data.get("character_profiles", [])}
+
+@app.put("/api/projects/{job_id}/character-profiles")
+def update_character_profiles(job_id: str, update: CharacterProfilesUpdate):
+    folder, data = load_project(job_id)
+    profiles = [profile.model_dump() for profile in update.profiles]
+    names = [profile["name"].strip().casefold() for profile in profiles]
+    if any(not name for name in names) or len(names) != len(set(names)):
+        raise HTTPException(400, "Character profile names must be unique and non-empty.")
+    data["character_profiles"] = profiles
+    (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "saved", "profiles": profiles, "count": len(profiles)}
 
 class SceneOrderUpdate(BaseModel):
     order: list[int]
