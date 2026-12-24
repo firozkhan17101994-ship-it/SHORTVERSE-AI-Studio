@@ -251,12 +251,10 @@ def apply_character_profiles(prompt, profiles, scene_text):
 def make_manual_scene_placeholder(target, width, height, scene_number):
     """Create a clearly labelled local placeholder when no image provider is configured."""
     image = Image.new("RGB", (width, height))
-    pixels = image.load()
+    draw = ImageDraw.Draw(image)
     for y in range(height):
         shade = int(18 + 28 * y / max(1, height - 1))
-        for x in range(width):
-            pixels[x, y] = (shade, shade + 4, shade + 18)
-    draw = ImageDraw.Draw(image)
+        draw.line((0, y, width, y), fill=(shade, shade + 4, shade + 18))
     for label, y, fill in ((f"SCENE {scene_number}", 0.43, (245, 245, 255)), ("UPLOAD YOUR OWN IMAGE", 0.49, (150, 190, 255))):
         bounds = draw.textbbox((0, 0), label)
         draw.text(((width - (bounds[2] - bounds[0])) / 2, height * y), label, fill=fill)
