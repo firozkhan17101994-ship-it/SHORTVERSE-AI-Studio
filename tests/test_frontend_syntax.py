@@ -159,6 +159,8 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("setBackendUrl(String url)", source)
         self.assertIn("backendHost.equals(uri.getHost())", source)
         self.assertIn("ShortverseNative.setBackendUrl(base())", html)
+        self.assertIn("window.ShortverseNative.setBackendUrl(value)", html)
+        self.assertIn("function base(){const value=", html)
 
     def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
