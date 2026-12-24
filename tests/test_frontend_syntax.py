@@ -281,6 +281,35 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("quality:$('exportQuality').value||'720p'", html)
         self.assertIn("id=\"exportQuality\"", html)
 
+    def test_ai_video_generator_exposes_text_and_image_to_video_controls(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        for element_id in ("aiVideoPrompt", "aiVideoModel", "aiVideoRatio", "aiVideoImage",
+                           "aiVideoDuration", "startImageToVideo", "startAiVideo",
+                           "aiVideoPreview", "aiVideoDownload"):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn("/api/video/generate-from-image", html)
+        self.assertIn("/api/video/generate", html)
+
+    def test_ai_video_controls_follow_live_model_capabilities(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("function syncVideoControls()", html)
+        self.assertIn("o.dataset.startFrame", html)
+        self.assertIn("o.dataset.allowedDurations", html)
+        self.assertIn("o.dataset.minDuration", html)
+        self.assertIn("o.dataset.maxDuration", html)
+        self.assertIn("o.dataset.aspectRatios", html)
+        self.assertIn("durationChoices", html)
+        self.assertIn("ratioChoices", html)
+
+    def test_ai_video_jobs_use_access_key_polling_and_protected_mp4_preview(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("headers:headers(),body:form", html)
+        self.assertIn("headers:{...headers(),'Content-Type':'application/json'}", html)
+        self.assertIn("Date.now()+15*60*1000", html)
+        self.assertIn("/api/video/jobs/'+d.job_id", html)
+        self.assertIn("loadProtectedMedia($('aiVideoPreview'),url)", html)
+        self.assertIn("downloadProtectedMedia(url,'SHORTVERSE-AI-Video.mp4')", html)
+
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
