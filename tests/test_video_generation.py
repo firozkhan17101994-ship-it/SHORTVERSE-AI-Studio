@@ -81,10 +81,13 @@ class VideoGenerationTests(unittest.TestCase):
                 super().__init__(json.dumps({"id": provider_job_id, "status": "pending"}).encode(), "application/json")
 
         class JobStatusResponse:
+            def __init__(self):
+                self.poll_count = 0
             def raise_for_status(self):
                 return None
             def json(self):
-                return {"id": provider_job_id, "status": "succeeded"}
+                self.poll_count += 1
+                return {"id": provider_job_id, "status": "pending" if self.poll_count == 1 else "succeeded"}
 
         result_response = FakeVideoResponse(mp4)
         def provider_get(url, **kwargs):
@@ -99,7 +102,7 @@ class VideoGenerationTests(unittest.TestCase):
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video", "allowed_durations": [4],
             "aspect_ratios": ["9:16"],
-        }]), patch.object(api.requests, "get", side_effect=provider_get) as provider, patch.object(api.time, "sleep"):
+        }]), patch.object(api.requests, "get", side_effect=provider_get) as provider, patch.object(api.time, "sleep") as sleeper:
             api.run_ai_video_job(job_id, {
                 "model": "publisher/free-video", "duration": 4,
                 "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
@@ -111,7 +114,8 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["status"], "completed")
         submit_call = provider.call_args_list[0]
         self.assertEqual(submit_call.kwargs["headers"]["Prefer"], "respond-async")
-        self.assertEqual(provider.call_count, 3)
+        self.assertEqual(provider.call_count, 4)
+        sleeper.assert_called_once_with(5)
 
     def test_json_base64_mp4_response_is_saved_and_job_completes(self):
         job_id = "c" * 32
