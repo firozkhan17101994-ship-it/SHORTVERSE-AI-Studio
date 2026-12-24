@@ -477,6 +477,32 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertTrue((folder / "shortverse.mp4").is_file())
         self.assertTrue(any(command[0] == "/usr/bin/ffprobe" for command in commands))
 
+    def test_storyboard_render_rejects_missing_audio_stream_and_deletes_mp4(self):
+        folder = self.out / self.job_id
+        data_path = folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        for scene in data["scenes"]:
+            scene["audio_file"] = "voice_fixture.wav"
+            (folder / scene["audio_file"]).write_bytes(b"fixture audio")
+            (folder / f"scene_{scene['id']}.png").write_bytes(b"fixture image")
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+
+        def fake_process(command, capture_output=True, text=True, timeout=None):
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
+                    "streams": [{"codec_type": "video", "width": 720, "height": 1280}],
+                    "format": {"duration": "11.0"}
+                }), stderr="")
+            Path(command[-1]).write_bytes(b"invalid mp4 fixture")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(f"/api/render/{self.job_id}")
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("failed video, audio, resolution or duration verification", response.json()["detail"])
+        self.assertFalse((folder / "shortverse.mp4").exists())
+
     def test_storyboard_render_returns_gateway_timeout_when_scene_audio_stalls(self):
         folder = self.out / self.job_id
         data_path = folder / "storyboard.json"
