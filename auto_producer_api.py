@@ -378,19 +378,24 @@ def list_free_video_models():
         })
     return {"models": safe, "free_only": True, "count": len(safe)}
 
-def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytes:
-    """Read a provider response without buffering more than the configured media limit."""
-    chunks = []
-    total = 0
+def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytearray:
+    """Read a provider response incrementally without a second full-size join copy."""
+    content_length = response.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > limit:
+                raise RuntimeError("Generated video exceeds the 300 MB provider response limit.")
+        except ValueError:
+            pass
+    payload = bytearray()
     iterator = response.iter_content(chunk_size=64 * 1024) if hasattr(response, "iter_content") else (response.content,)
     for chunk in iterator:
         if not chunk:
             continue
-        total += len(chunk)
-        if total > limit:
+        if len(payload) + len(chunk) > limit:
             raise RuntimeError("Generated video exceeds the 300 MB provider response limit.")
-        chunks.append(chunk)
-    return b"".join(chunks)
+        payload.extend(chunk)
+    return payload
 
 
 def run_ai_video_job(job_id: str, request_data: dict):
