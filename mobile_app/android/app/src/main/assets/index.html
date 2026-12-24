@@ -390,6 +390,8 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
  $('startImageToVideo').addEventListener('click',async()=>{
   const prompt=$('aiVideoPrompt').value.trim(),model=$('aiVideoModel').value,file=$('aiVideoImage').files[0];
   if(!file)return $('aiVideoStatus').textContent='Pehle ek reference image upload karo.';
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type))return $('aiVideoStatus').textContent='Sirf PNG, JPG ya WEBP image upload karo.';
+  if(file.size===0||file.size>10*1024*1024)return $('aiVideoStatus').textContent='Image size 10 MB se kam honi chahiye.';
   if(prompt.length<10)return $('aiVideoStatus').textContent='Motion prompt kam se kam 10 characters ka likho.';
   if(!model)return $('aiVideoStatus').textContent='Pehle free model select karo.';
   const selected=$('aiVideoModel').selectedOptions[0];
