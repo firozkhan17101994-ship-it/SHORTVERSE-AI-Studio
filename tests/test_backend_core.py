@@ -3,7 +3,7 @@ import subprocess
 import struct
 from types import SimpleNamespace
 
-from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, get_character_anchor, split_script, visual_prompt
+from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, character_details_for_scene, get_character_anchor, split_script, visual_prompt
 
 
 class StoryboardCoreTests(unittest.TestCase):
@@ -28,6 +28,28 @@ class StoryboardCoreTests(unittest.TestCase):
     def test_character_anchor_falls_back_to_recurring_name(self):
         anchor = get_character_anchor("Zaid meets Amina. Zaid returns.")
         self.assertIn("Zaid", anchor)
+
+    def test_scene_character_selection_includes_only_named_character(self):
+        bible = "Zaid: navy coat, short black hair\\nAmina: red scarf, long dark hair"
+        selected = character_details_for_scene(bible, "Zaid enters the palace.")
+        self.assertEqual(selected, "Zaid: navy coat, short black hair")
+
+    def test_scene_character_selection_includes_multiple_named_characters(self):
+        bible = "Zaid: navy coat\\nAmina: red scarf\\nKing: gold crown"
+        selected = character_details_for_scene(bible, "Amina meets Zaid.")
+        self.assertEqual(selected, "Zaid: navy coat\\nAmina: red scarf")
+
+    def test_scene_character_selection_falls_back_when_no_name_matches(self):
+        bible = "Zaid: navy coat\\nAmina: red scarf"
+        self.assertEqual(character_details_for_scene(bible, "The palace is empty."), bible)
+
+    def test_scene_character_matching_is_case_insensitive_and_not_substring_based(self):
+        bible = "Ann: blue dress\\nAnna: green dress"
+        self.assertEqual(character_details_for_scene(bible, "ANNA walks in."), "Anna: green dress")
+
+    def test_unstructured_character_bible_is_preserved(self):
+        bible = "An elderly man with a grey beard and a brown shawl."
+        self.assertEqual(character_details_for_scene(bible, "A city street."), bible)
 
     def test_visual_prompt_uses_requested_aspect_ratio(self):
         vertical = visual_prompt("A man enters a palace.", 1, 4, "9:16", "same character")
