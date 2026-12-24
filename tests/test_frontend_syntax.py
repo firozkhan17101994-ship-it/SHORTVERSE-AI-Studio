@@ -121,6 +121,7 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("canvas.toBlob", html)
         self.assertIn("/thumbnail", html)
         self.assertIn("SHORTVERSE-thumbnail-", html)
+        self.assertIn("scene.status==='needs_image'", html)
 
     def test_health_status_discloses_free_manual_storyboard_fallback(self):
         html = FRONTEND.read_text(encoding="utf-8")
