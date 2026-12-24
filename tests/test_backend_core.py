@@ -440,6 +440,15 @@ class ProjectLifecycleTests(unittest.TestCase):
         info = json.loads(probe.stdout)
         self.assertTrue(any(s.get("codec_type") == "video" for s in info["streams"]))
         self.assertGreaterEqual(float(info["format"]["duration"]), 1.8)
+        frame_hashes = []
+        for timestamp in ("1.15", "1.85"):
+            frame = subprocess.run([
+                ffmpeg, "-ss", timestamp, "-i", str(output), "-frames:v", "1",
+                "-vf", "scale=32:24,format=rgb24", "-f", "rawvideo", "-"
+            ], capture_output=True, check=True, timeout=30)
+            self.assertGreater(len(frame.stdout), 100)
+            frame_hashes.append(frame.stdout)
+        self.assertNotEqual(frame_hashes[0], frame_hashes[1], "Keyframed clip should visibly change between sampled timestamps.")
 
     def test_real_ffmpeg_multitrack_video_and_audio_export(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
