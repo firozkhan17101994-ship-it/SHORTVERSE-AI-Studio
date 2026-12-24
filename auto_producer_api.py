@@ -769,9 +769,9 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
         output.unlink()
     command += ["-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(output)]
-    for temporary_text_file, text_content in temporary_text_files:
-        temporary_text_file.write_text(text_content, encoding="utf-8")
     try:
+        for temporary_text_file, text_content in temporary_text_files:
+            temporary_text_file.write_text(text_content, encoding="utf-8")
         try:
             result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
         except subprocess.TimeoutExpired:
