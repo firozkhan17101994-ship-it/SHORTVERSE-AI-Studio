@@ -402,9 +402,10 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
    const form=new FormData();form.append('image',file);form.append('prompt',prompt);form.append('model',model);form.append('duration',$('aiVideoDuration').value);form.append('aspect_ratio',$('aiVideoRatio').value);
    const r=await fetch(backend()+'/api/video/generate-from-image',{method:'POST',headers:headers(),body:form});
    const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start image-to-video generation');
-   let state=d;
+   let state=d;const deadline=Date.now()+15*60*1000;
    while(state.status==='queued'||state.status==='processing'){
-    $('aiVideoStatus').textContent=state.message||'Uploaded image animate ho rahi hai…';
+    if(Date.now()>deadline)throw Error('Generation 15 minutes se zyada chal rahi hai. Job status backend par check karo; retry karne se pehle model availability verify karo.');
+    $('aiVideoStatus').textContent=(state.message||'Uploaded image animate ho rahi hai…')+(Number.isFinite(state.progress)?' · '+state.progress+'%':'');
     await new Promise(resolve=>setTimeout(resolve,5000));
     const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
    }
@@ -424,9 +425,10 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
    $('aiVideoStatus').textContent='AI video job submit ho raha hai…';
    const r=await fetch(backend()+'/api/video/generate',{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify({prompt,model,duration:Number($('aiVideoDuration').value),aspect_ratio:$('aiVideoRatio').value})});
    const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start video generation');
-   let state=d;
+   let state=d;const deadline=Date.now()+15*60*1000;
    while(state.status==='queued'||state.status==='processing'){
-    $('aiVideoStatus').textContent=state.message||'AI video generate ho raha hai…';
+    if(Date.now()>deadline)throw Error('Generation 15 minutes se zyada chal rahi hai. Job status backend par check karo; retry karne se pehle model availability verify karo.');
+    $('aiVideoStatus').textContent=(state.message||'AI video generate ho raha hai…')+(Number.isFinite(state.progress)?' · '+state.progress+'%':'');
     await new Promise(resolve=>setTimeout(resolve,5000));
     const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
    }
