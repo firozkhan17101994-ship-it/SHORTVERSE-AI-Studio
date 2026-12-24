@@ -140,6 +140,8 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("WebViewClientCompat", source)
         self.assertIn("https://appassets.androidplatform.net/assets/index.html", source)
         self.assertIn("androidx.webkit:webkit:1.12.1", gradle)
+        gradle_properties = Path("mobile_app/android/gradle.properties").read_text(encoding="utf-8")
+        self.assertIn("android.useAndroidX=true", gradle_properties)
         self.assertIn("setAllowFileAccess(false)", source)
 
     def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
