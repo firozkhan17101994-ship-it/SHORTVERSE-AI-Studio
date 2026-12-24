@@ -445,6 +445,20 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertGreater(middle, early * 2.0, f"Fade-in not audible: early={early}, middle={middle}")
         self.assertGreater(middle, late * 2.0, f"Fade-out not audible: late={late}, middle={middle}")
 
+    def test_project_rights_notes_persist_and_reject_oversize(self):
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/rights-notes",
+            json={"notes": "Music: licensed track; source URL recorded."},
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        loaded = self.client.get(f"/api/projects/{self.job_id}/rights-notes")
+        self.assertEqual(loaded.status_code, 200, loaded.text)
+        self.assertEqual(loaded.json()["notes"], "Music: licensed track; source URL recorded.")
+        rejected = self.client.put(
+            f"/api/projects/{self.job_id}/rights-notes", json={"notes": "x" * 5001}
+        )
+        self.assertEqual(rejected.status_code, 400)
+
     def test_real_ffmpeg_mixes_two_overlapping_audio_tracks(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
