@@ -248,6 +248,22 @@ def apply_character_profiles(prompt, profiles, scene_text):
         return prompt
     return prompt.rstrip() + " " + marker + " | ".join(selected) + ". Keep these traits consistent."
 
+def make_manual_scene_placeholder(target, width, height, scene_number):
+    """Create a clearly labelled local placeholder when no image provider is configured."""
+    image = Image.new("RGB", (width, height))
+    pixels = image.load()
+    for y in range(height):
+        shade = int(18 + 28 * y / max(1, height - 1))
+        for x in range(width):
+            pixels[x, y] = (shade, shade + 4, shade + 18)
+    draw = ImageDraw.Draw(image)
+    for label, y, fill in ((f"SCENE {scene_number}", 0.43, (245, 245, 255)), ("UPLOAD YOUR OWN IMAGE", 0.49, (150, 190, 255))):
+        bounds = draw.textbbox((0, 0), label)
+        draw.text(((width - (bounds[2] - bounds[0])) / 2, height * y), label, fill=fill)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    image.save(target, format="PNG", optimize=True)
+
+
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
         raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
@@ -319,8 +335,6 @@ def health():
 def create_storyboard(req: StoryboardRequest):
     if req.aspect_ratio not in ("9:16", "16:9"):
         raise HTTPException(400, "aspect_ratio must be 9:16 or 16:9.")
-    if not POLLINATIONS_KEY:
-        raise HTTPException(503, "AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
     width, height = (768, 1365) if req.aspect_ratio == "9:16" else (1365, 768)
     scenes = split_script(req.script, req.scene_count)
     if not scenes:
@@ -339,8 +353,13 @@ def create_storyboard(req: StoryboardRequest):
             if scene_characters:
                 prompt = apply_character_bible(prompt, scene_characters)
             image_name = f"scene_{i}.png"
-            make_ai_image(prompt, folder / image_name, width, height)
-            result["scenes"].append({"id":i,"story_text":scene,"visual_prompt":prompt,"image_url":f"/api/storyboard/{job_id}/image/{i}","status":"ready"})
+            if POLLINATIONS_KEY:
+                make_ai_image(prompt, folder / image_name, width, height)
+                scene_status = "ready"
+            else:
+                make_manual_scene_placeholder(folder / image_name, width, height, i)
+                scene_status = "needs_image"
+            result["scenes"].append({"id":i,"story_text":scene,"visual_prompt":prompt,"image_url":f"/api/storyboard/{job_id}/image/{i}","status":scene_status})
         (folder / "storyboard.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         return result
     except Exception as exc:
@@ -1048,6 +1067,8 @@ class RenderSettings(BaseModel):
 def render_storyboard(job_id: str, settings: RenderSettings = RenderSettings()):
     # This stage currently exports the approved storyboard as a narrated motion draft.
     folder, data = load_project(job_id)
+    if any(scene.get("status") == "needs_image" for scene in data.get("scenes", [])):
+        raise HTTPException(400, "Upload an image for every placeholder scene before rendering.")
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg:
