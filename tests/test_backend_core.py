@@ -1,5 +1,6 @@
 import unittest
 import subprocess
+import struct
 from types import SimpleNamespace
 
 from auto_producer_api import ProduceRequest, get_character_anchor, split_script, visual_prompt
