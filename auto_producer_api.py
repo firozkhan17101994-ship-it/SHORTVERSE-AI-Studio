@@ -131,6 +131,15 @@ def visual_prompt(scene, index, total, ratio, anchor):
             f"Show this exact story moment: {scene}. Character continuity: {anchor}. "
             "One coherent moment, believable anatomy, expressive faces, no written words or collage.")
 
+def apply_character_bible(prompt, character_description):
+    description = (character_description or "").strip()
+    if not description:
+        return prompt
+    marker = "PROJECT CHARACTER BIBLE (preserve these details exactly across every scene): "
+    if marker in prompt:
+        return prompt
+    return prompt.rstrip() + " " + marker + description
+
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
         raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
@@ -214,7 +223,7 @@ def create_storyboard(req: StoryboardRequest):
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=True)
     anchor = get_character_anchor(req.script, req.character_description)
-    result = {"job_id":job_id,"project_name":"Untitled Project","language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"scenes":[],"status":"storyboard_ready"}
+    result = {"job_id":job_id,"project_name":"Untitled Project","language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"character_description":req.character_description.strip(),"scenes":[],"status":"storyboard_ready"}
     try:
         for i, scene in enumerate(scenes, 1):
             prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
@@ -246,11 +255,12 @@ def edit_scene(job_id: str, scene_id: int, edit: SceneEdit):
         raise HTTPException(404, "Scene not found.")
     width, height = (768, 1365) if data["aspect_ratio"] == "9:16" else (1365, 768)
     image_name = f"scene_{scene_id}.png"
+    prompt = apply_character_bible(edit.visual_prompt, data.get("character_description", ""))
     try:
-        make_ai_image(edit.visual_prompt, folder / image_name, width, height)
+        make_ai_image(prompt, folder / image_name, width, height)
     except Exception as exc:
         raise HTTPException(502, f"Scene regeneration failed: {exc}")
-    data["scenes"][scene_index]["visual_prompt"] = edit.visual_prompt
+    data["scenes"][scene_index]["visual_prompt"] = prompt
     data["scenes"][scene_index]["status"] = "edited"
     (folder / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"status":"updated","scene":data["scenes"][scene_index]}
