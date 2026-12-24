@@ -402,6 +402,43 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("unique across the entire timeline", response.json()["detail"])
 
+    def test_multitrack_render_supports_landscape_1080p(self):
+        scene_image = self.out / self.job_id / "scene_1.png"
+        scene_image.write_bytes(b"test image bytes")
+        data_path = self.out / self.job_id / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data["aspect_ratio"] = "16:9"
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "landscape-scene", "kind": "image", "start": 0,
+            "duration": 2, "source_in": 0, "source_out": None,
+            "scene_id": 1, "content": "", "asset": "scene_1.png"
+        }]
+        for track in tracks[1:]:
+            track["clips"] = []
+        self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+        commands = []
+
+        def fake_process(command, capture_output=True, text=True, timeout=1800):
+            commands.append(command)
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
+                    "streams": [{"codec_type": "video", "width": 1920, "height": 1080}],
+                    "format": {"duration": "2.0"}
+                }), stderr="")
+            Path(command[-1]).write_bytes(b"fake mp4")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(
+                f"/api/projects/{self.job_id}/timeline/render", json={"quality": "1080p"}
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()["width"], response.json()["height"]), (1920, 1080))
+        self.assertIn("color=c=black:s=1920x1080:r=25:d=2.0", commands[0])
+
     def test_multitrack_render_rejects_unsupported_export_quality(self):
         response = self.client.post(
             f"/api/projects/{self.job_id}/timeline/render", json={"quality": "4k"}
