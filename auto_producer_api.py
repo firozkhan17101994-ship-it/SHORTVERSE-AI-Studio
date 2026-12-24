@@ -239,6 +239,21 @@ def get_project(job_id: str):
     folder, data = load_project(job_id)
     return data
 
+@app.get("/api/projects/{job_id}/rights-notes")
+def get_project_rights_notes(job_id: str):
+    folder, data = load_project(job_id)
+    notes_file = folder / "rights_notes.txt"
+    return {"notes": notes_file.read_text(encoding="utf-8") if notes_file.exists() else ""}
+
+@app.put("/api/projects/{job_id}/rights-notes")
+def save_project_rights_notes(job_id: str, payload: dict):
+    folder, data = load_project(job_id)
+    notes = payload.get("notes", "")
+    if not isinstance(notes, str) or len(notes) > 5000:
+        raise HTTPException(400, "Rights notes must be text up to 5000 characters.")
+    (folder / "rights_notes.txt").write_text(notes, encoding="utf-8")
+    return {"status": "saved", "characters": len(notes)}
+
 class SceneOrderUpdate(BaseModel):
     order: list[int]
 
