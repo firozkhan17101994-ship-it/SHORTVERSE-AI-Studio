@@ -3,7 +3,7 @@ import subprocess
 import struct
 from types import SimpleNamespace
 
-from auto_producer_api import ProduceRequest, TimelineClip, get_character_anchor, split_script, visual_prompt
+from auto_producer_api import ProduceRequest, TimelineClip, apply_character_bible, get_character_anchor, split_script, visual_prompt
 
 
 class StoryboardCoreTests(unittest.TestCase):
@@ -1076,3 +1076,19 @@ class AIImageProviderReliabilityTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "did not return an image"):
                     backend.make_ai_image("test prompt", target, 128, 128)
             self.assertFalse(target.exists())
+
+class CharacterBibleRegenerationTests(unittest.TestCase):
+    def test_regenerated_scene_prompt_keeps_project_character_description(self):
+        bible = "Zaid: 28 years old, short black hair, navy sherwani, small scar on left eyebrow."
+        prompt = apply_character_bible("A close-up of Zaid entering the palace.", bible)
+        self.assertIn("PROJECT CHARACTER BIBLE", prompt)
+        self.assertIn(bible, prompt)
+
+    def test_character_bible_is_not_duplicated_in_prompt(self):
+        prompt = "Scene prompt. PROJECT CHARACTER BIBLE (preserve these details exactly across every scene): Zaid, navy sherwani."
+        self.assertEqual(apply_character_bible(prompt, "Zaid, navy sherwani."), prompt)
+
+    def test_empty_character_description_leaves_prompt_unchanged(self):
+        prompt = "A wide shot of a palace courtyard."
+        self.assertEqual(apply_character_bible(prompt, "  "), prompt)
+
