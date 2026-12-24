@@ -1376,12 +1376,27 @@ async def import_project_archive(archive: UploadFile = File(...)):
             if len(members) > 2000:
                 raise HTTPException(400, "Backup contains too many files.")
             expanded = sum(item.file_size for item in members)
-            if expanded > 250 * 1024 * 1024:
+            max_expanded = 250 * 1024 * 1024
+            if expanded > max_expanded:
                 raise HTTPException(413, "Expanded project backup exceeds 250 MB.")
+            actual_expanded = 0
+            seen_paths = set()
+            import stat
             for item in members:
-                member_path = Path(item.filename)
-                if member_path.is_absolute() or ".." in member_path.parts or not member_path.parts:
-                    raise HTTPException(400, "Backup contains an unsafe file path.")
+                raw_name = item.filename
+                member_path = Path(raw_name)
+                mode = item.external_attr >> 16
+                if (not raw_name or "\x00" in raw_name or "\\" in raw_name
+                        or member_path.is_absolute() or ".." in member_path.parts
+                        or not member_path.parts or ":" in member_path.parts[0]
+                        or stat.S_ISLNK(mode)):
+                    raise HTTPException(400, "Backup contains an unsafe file path or link.")
+                normalized_name = member_path.as_posix().rstrip("/")
+                if normalized_name in seen_paths:
+                    raise HTTPException(400, "Backup contains duplicate file paths.")
+                seen_paths.add(normalized_name)
+                if item.flag_bits & 0x1:
+                    raise HTTPException(400, "Encrypted project backups are not supported.")
                 if item.is_dir():
                     continue
                 destination = (folder / member_path).resolve()
@@ -1389,7 +1404,19 @@ async def import_project_archive(archive: UploadFile = File(...)):
                     raise HTTPException(400, "Backup contains an unsafe file path.")
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with source.open(item, "r") as src, destination.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
+                    written = 0
+                    while True:
+                        remaining = max_expanded - actual_expanded
+                        chunk = src.read(min(1024 * 1024, remaining + 1))
+                        if not chunk:
+                            break
+                        written += len(chunk)
+                        actual_expanded += len(chunk)
+                        if actual_expanded > max_expanded or written > item.file_size:
+                            raise HTTPException(413, "Expanded project backup exceeds its declared or allowed size.")
+                        dst.write(chunk)
+                    if written != item.file_size:
+                        raise HTTPException(400, "Backup contains a file with an invalid expanded size.")
         project_file = folder / "storyboard.json"
         if not project_file.exists():
             raise HTTPException(400, "Backup is missing storyboard.json.")
