@@ -361,10 +361,15 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   const oldDuration=duration.value,oldRatio=ratio.value;
   const allowed=JSON.parse(model.dataset.allowedDurations||'[]');
   const min=Number(model.dataset.minDuration||0),max=Number(model.dataset.maxDuration||0);
-  const durationChoices=allowed.length?allowed.map(Number):[4,5,6,8,10].filter(v=>(!min||v>=min)&&(!max||v<=max));
+  const durationChoices=allowed.length?[...new Set(allowed.map(Number).filter(v=>Number.isFinite(v)&&v>0))].sort((a,b)=>a-b):[...new Set([4,5,6,8,10,min,max].filter(v=>Number.isFinite(v)&&v>0&&(!min||v>=min)&&(!max||v<=max)))].sort((a,b)=>a-b);
   duration.innerHTML='';
   durationChoices.forEach(v=>{const option=document.createElement('option');option.value=String(v);option.textContent=v+' seconds';duration.append(option)});
-  if(!duration.options.length){const option=document.createElement('option');option.value='4';option.textContent='4 seconds';duration.append(option)}
+  if(!duration.options.length){
+   $('startAiVideo').disabled=true;$('startImageToVideo').disabled=true;
+   $('aiVideoStatus').textContent='Selected free model ke liye supported duration list nahi mili. Dusra model select karein.';
+   return;
+  }
+  $('startAiVideo').disabled=false;
   duration.value=[...duration.options].some(o=>o.value===oldDuration)?oldDuration:duration.options[0].value;
   const ratios=JSON.parse(model.dataset.aspectRatios||'[]');
   const ratioChoices=ratios.length?ratios:['9:16','16:9'];
