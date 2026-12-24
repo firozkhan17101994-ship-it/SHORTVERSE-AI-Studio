@@ -511,19 +511,11 @@ def render_multitrack_timeline(job_id: str):
                     scale_expr = keyframe_expr("scale", 1.0, local_time)
                     x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
                     y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
-                    opacity_expr = keyframe_expr("opacity", 1.0, local_time)
+                    opacity_expr = keyframe_expr("opacity", 1.0, f"(T-{start})")
                     video_filters.append(
-                        f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,format=rgba[{label}_scaled]"
+                        f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,format=rgba,"
+                        f"geq=a='255*({opacity_expr})'[{label}_kf]"
                     )
-                    alpha_label = f"{label}_alpha"
-                    alpha_start = float(keyframes[0]["opacity"])
-                    alpha_end = float(keyframes[-1]["opacity"])
-                    alpha_duration = max(0.001, float(clip["duration"]))
-                    video_filters.append(
-                        f"color=c=white:s={width}x{height}:r=25:d={clip['duration']},format=gray,"
-                        f"geq=lum='255*({alpha_start}+({alpha_end}-{alpha_start})*T/{alpha_duration})'[{alpha_label}]"
-                    )
-                    video_filters.append(f"[{label}_scaled][{alpha_label}]alphamerge[{label}_kf]")
                     overlay_source = f"{label}_kf"
                 else:
                     overlay_source = label
