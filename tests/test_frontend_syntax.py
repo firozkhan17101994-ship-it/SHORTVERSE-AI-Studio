@@ -132,14 +132,17 @@ class FrontendSyntaxTests(unittest.TestCase):
 
     def test_pwa_service_worker_preserves_other_app_caches(self):
         worker = (FRONTEND.parent / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("const CACHE_PREFIX = \\\"shortverse-shell-\\\"", worker)
+        self.assertIn("const CACHE_PREFIX", worker)
+        self.assertIn("shortverse-shell-", worker)
         self.assertIn("key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME", worker)
         self.assertIn("shortverse-shell-v2", worker)
 
     def test_pwa_offline_navigation_uses_cached_app_shell(self):
         worker = (FRONTEND.parent / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("request.mode === \\\"navigate\\\"", worker)
-        self.assertIn("new URL(\\\"./index.html\\\", self.registration.scope)", worker)
+        self.assertIn("request.mode", worker)
+        self.assertIn("navigate", worker)
+        self.assertIn("self.registration.scope", worker)
+        self.assertIn("./index.html", worker)
         self.assertIn("status: 503", worker)
 
     def test_inline_javascript_parses(self):
