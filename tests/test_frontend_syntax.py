@@ -112,6 +112,16 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_thumbnail_studio_creates_16_9_and_9_16_pngs_from_scene_images(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="thumbnailWorkspace"', html)
+        self.assertIn('id="thumbnailRatio"', html)
+        self.assertIn('id="thumbnailCanvas"', html)
+        self.assertIn('id="generateThumbnail"', html)
+        self.assertIn("canvas.toBlob", html)
+        self.assertIn("/thumbnail", html)
+        self.assertIn("SHORTVERSE-thumbnail-", html)
+
     def test_health_status_discloses_free_manual_storyboard_fallback(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("manual_storyboard_fallback", html)
