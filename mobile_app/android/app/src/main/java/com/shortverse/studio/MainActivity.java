@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFileCallback;
     private WebView webView;
     private volatile String accessKey = "";
+    private volatile String backendHost = "shortverse-ai-studio.onrender.com";
 
     @Override
     public void onCreate(Bundle state) {
@@ -60,16 +61,25 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                return !"https".equals(uri.getScheme())
-                        || !"appassets.androidplatform.net".equals(uri.getHost())
-                        || uri.getPath() == null
-                        || !uri.getPath().startsWith("/assets/");
+                boolean localAsset = "https".equals(uri.getScheme())
+                        && "appassets.androidplatform.net".equals(uri.getHost())
+                        && uri.getPath() != null && uri.getPath().startsWith("/assets/");
+                boolean backendDownload = "https".equals(uri.getScheme())
+                        && backendHost.equals(uri.getHost());
+                return !localAsset && !backendDownload;
             }
         });
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void setAccessKey(String key) {
                 accessKey = key == null ? "" : key.trim();
+            }
+
+            @JavascriptInterface
+            public void setBackendUrl(String url) {
+                Uri parsed = Uri.parse(url == null ? "" : url.trim());
+                backendHost = "https".equals(parsed.getScheme()) && parsed.getHost() != null
+                        ? parsed.getHost() : "";
             }
         }, "ShortverseNative");
         webView.setWebChromeClient(new WebChromeClient() {
