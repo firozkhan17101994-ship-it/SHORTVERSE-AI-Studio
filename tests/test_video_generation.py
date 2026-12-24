@@ -119,6 +119,20 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["status"], "failed")
 
 
+    def test_declared_content_length_over_limit_is_rejected_before_streaming(self):
+        class LargeDeclaredResponse:
+            headers = {"content-length": str(api.MAX_VIDEO_BYTES + 1)}
+            stream_started = False
+
+            def iter_content(self, chunk_size):
+                self.stream_started = True
+                yield b"x"
+
+        response = LargeDeclaredResponse()
+        with self.assertRaisesRegex(RuntimeError, "300 MB"):
+            api.read_video_response_limited(response)
+        self.assertFalse(response.stream_started)
+
     def test_oversized_provider_video_is_rejected(self):
         job_id = "g" * 32
 
