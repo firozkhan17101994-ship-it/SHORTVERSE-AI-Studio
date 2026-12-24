@@ -432,7 +432,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             if command[0] == "/usr/bin/ffprobe":
                 if "-show_entries" in command and "format=duration:stream=codec_type,width,height" in command:
                     return SimpleNamespace(returncode=0, stdout=json.dumps({
-                        "streams": [{"codec_type": "video", "width": 1920, "height": 1080}],
+                        "streams": [{"codec_type": "video", "width": 1080, "height": 1920}],
                         "format": {"duration": "2.0"}
                     }), stderr="")
                 return SimpleNamespace(returncode=0, stdout="video\n", stderr="")
@@ -444,9 +444,9 @@ class ProjectLifecycleTests(unittest.TestCase):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render", json={"quality": "1080p"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["status"], "rendered")
-        self.assertEqual(response.json()["width"], 1920)
-        self.assertEqual(response.json()["height"], 1080)
-        self.assertIn("color=c=black:s=1920x1080:r=25:d=2.0", ffmpeg_commands[0])
+        self.assertEqual(response.json()["width"], 1080)
+        self.assertEqual(response.json()["height"], 1920)
+        self.assertIn("color=c=black:s=1080x1920:r=25:d=2.0", ffmpeg_commands[0])
         download = self.client.get(response.json()["download_url"])
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
