@@ -84,6 +84,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("className='projectCardInfo'", html)
         self.assertIn("scrollIntoView({behavior:'smooth',block:'start'})", html)
 
+    def test_media_rights_log_saves_source_and_license_notes_locally(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="rightsNotes"', html)
+        self.assertIn('id="saveRightsNotes"', html)
+        self.assertIn("localStorage.setItem('shortverse_rights_notes'", html)
+        self.assertIn("loadRightsNotes()", html)
+
     def test_homepage_includes_copyright_safety_checklist(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="rightsGuide"', html)
