@@ -240,14 +240,20 @@ body{background:radial-gradient(ellipse at 50% -10%,#201c49 0,#071021 54%,#050b1
 .screenTopbar[hidden]{display:none!important}.screenBack{width:42px;height:42px;border:1px solid #6b5c9b;border-radius:14px;background:#171b39;color:#fff;font-size:32px;line-height:1;cursor:pointer}.screenTitle{font-size:19px}.screenHomeMark{margin-left:auto;color:#c78bff;font-size:12px}
 body>[hidden]{display:none!important}
 .bottomNav a.active{color:#d18aff!important;text-shadow:0 0 12px #a85bff}
+
+/* Final homepage cleanup and reference-specific header */
+.backendPill{display:inline-flex;align-items:center;gap:8px;border:1px solid #20c99b;border-radius:28px;padding:9px 13px;background:#082b2b;color:#f3fff9;font-size:clamp(9px,1.2vw,13px);white-space:nowrap}
+.backendPill i{width:9px;height:9px;border-radius:50%;background:#14d88b;box-shadow:0 0 9px #14d88b}
+@media(max-width:650px){.backendPill{display:none!important}}
+.hero{overflow:hidden}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader" id="homeTop">
-  <a class="menuLink" href="#projectLibrary" aria-label="Projects">☰</a>
+  <a class="menuLink" href="#backend" aria-label="Settings">☰</a>
   <div class="brandWrap">
     <div class="brand"><img class="brandLogo" src="./shortverse-logo.svg" alt="SHORTVERSE AI Studio logo"><span>SHORTVERSE <em>AI Studio</em></span></div>
     <p class="brandTagline">Story to Video • AI Images • Voice • Edit • Export</p>
   </div>
-  <a class="proPill" href="#backend" aria-label="Pro features">♛ Pro</a>
+  <span class="backendPill"><i></i> Backend Connected</span>
   <a class="profileLink" href="#backend" aria-label="Profile and settings">●</a>
 </header>
 <section class="hero panel">
@@ -299,11 +305,7 @@ body>[hidden]{display:none!important}
  <a id="aiVideoDownload" hidden download="SHORTVERSE-AI-Video.mp4">Download generated MP4</a>
  <p class="tag">Free-only safeguard: model is checked against Pollinations’ live free-model catalogue before every generation. Availability and free pricing can change. Generation requires an eligible API key/account balance; no paid fallback is used.</p>
 </section>
-\n<nav class="formatGrid" aria-label="Create format">
-  <a class="formatTile" href="#storyWorkspace"><span>▯</span><b>9:16 Shorts</b><small>(Vertical)</small></a>
-  <a class="formatTile" href="#storyWorkspace"><span>▭</span><b>16:9 Video</b><small>(Wide)</small></a>
-  <a class="formatTile" href="#editorWorkspace"><span>▱</span><b>Multitrack</b><small>Timeline</small></a>
-</nav>
+
 <div id="backendIndicator"><div id="health" class="panel healthPanel">Backend status check nahi hua.</div></div>
 <section class="panel rightsPanel" id="rightsGuide" aria-labelledby="rightsHeading"><div class="rightsHeading"><span class="rightsIcon" aria-hidden="true">✓</span><div><h2 id="rightsHeading">Copyright-safe publishing checklist</h2><p class="sub">Upload aur publish karne se pehle apne media ke rights check karo.</p></div></div><ul class="rightsList"><li>Apni original script, narration aur artwork use karo, ya proper licence/permission lo.</li><li>Background music aur sound effects ke liye YouTube Audio Library ya clearly licensed tracks choose karo; licence proof save rakho.</li><li>Movie clips, TV footage, songs, celebrity voices, logos aur doosre creators ke thumbnails bina permission use mat karo.</li><li>AI-generated images bhi kisi existing character, artist ki exact style, brand ya real person ki identity copy na karein.</li><li>Hadith, Quran translations aur historical sources ka reference verify karo; text ka source aur translation rights check karo.</li></ul><p class="rightsFoot">Note: Ye checklist risk kam karne mein madad karti hai, lekin copyright claim ya strike se zero-risk guarantee nahi deti. Upload kiye gaye files ke rights ki zimmedari uploader ki hai.</p></section>
 <div class="panel" id="storyWorkspace"><h2>Start a new story</h2>
