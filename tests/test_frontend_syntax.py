@@ -173,6 +173,11 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("['change','pointerup','pointercancel','drop']", html)
         self.assertIn("host.addEventListener(type,()=>saveTimelineRecoveryDraft())", html)
 
+    def test_multitrack_export_uses_selected_quality(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("quality:$('exportQuality').value||'720p'", html)
+        self.assertIn("id=\"exportQuality\"", html)
+
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
         parser = InlineScriptExtractor()
