@@ -1261,9 +1261,7 @@ def export_project_archive(job_id: str):
 
 @app.post("/api/projects/import-archive")
 async def import_project_archive(archive: UploadFile = File(...)):
-    payload = await archive.read()
-    if not payload or len(payload) > 100 * 1024 * 1024:
-        raise HTTPException(413, "Project backup must be between 1 byte and 100 MB.")
+    payload = await read_upload_limited(archive, 100 * 1024 * 1024, "Project backup")
     job_id = uuid.uuid4().hex
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=False)
