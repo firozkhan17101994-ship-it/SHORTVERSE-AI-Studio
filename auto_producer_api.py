@@ -438,11 +438,45 @@ def run_ai_video_job(job_id: str, request_data: dict):
         }
         if request_data.get("image_url"):
             video_params["image"] = request_data["image_url"]
+        auth_headers = {"Authorization":"Bearer "+POLLINATIONS_KEY}
         response = requests.get(endpoint, params=video_params,
-            headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300), stream=True)
+            headers={**auth_headers, "Prefer":"respond-async"}, timeout=(20, 300), stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type","").lower()
         payload = read_video_response_limited(response)
+        # Long generations return a durable provider job; cached generations may return MP4 directly.
+        if getattr(response, "status_code", 200) == 202:
+            try:
+                job_info = json.loads(bytes(payload).decode("utf-8"))
+                provider_job_id = str(job_info.get("id") or "")
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise RuntimeError("Video provider returned an invalid asynchronous job response.") from exc
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", provider_job_id):
+                raise RuntimeError("Video provider did not return a valid asynchronous job ID.")
+            job_status_url = "https://gen.pollinations.ai/v1/jobs/" + provider_job_id
+            job_deadline = time.monotonic() + 15 * 60
+            while True:
+                status_response = requests.get(job_status_url, headers=auth_headers, timeout=(20, 30))
+                status_response.raise_for_status()
+                try:
+                    job_status = status_response.json()
+                except (ValueError, AttributeError):
+                    job_status = json.loads(status_response.content.decode("utf-8"))
+                remote_status = str(job_status.get("status") or "").lower()
+                if remote_status == "succeeded":
+                    break
+                if remote_status == "failed":
+                    raise RuntimeError(str(job_status.get("error") or job_status.get("message") or "AI video provider job failed."))
+                if remote_status not in ("pending", "queued", "running", "in_progress", "processing"):
+                    raise RuntimeError("Video provider returned an unknown job status: " + (remote_status or "empty"))
+                if time.monotonic() >= job_deadline:
+                    raise RuntimeError("AI video provider job exceeded the 15-minute generation limit.")
+                time.sleep(5)
+            result_url = "https://gen.pollinations.ai/v1/jobs/" + provider_job_id + "/result"
+            result_response = requests.get(result_url, headers=auth_headers, timeout=(20, 120), stream=True)
+            result_response.raise_for_status()
+            content_type = result_response.headers.get("content-type","").lower()
+            payload = read_video_response_limited(result_response)
         # Support direct MP4 responses and JSON-wrapped provider results.
         if "json" in content_type or payload[:1] in (b"{", b"["):
             try:
