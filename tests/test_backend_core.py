@@ -1095,6 +1095,20 @@ class AIImageProviderReliabilityTests(unittest.TestCase):
             self.assertFalse(target.exists())
 
 class CharacterBibleRegenerationTests(unittest.TestCase):
+    def test_speaker_gets_only_matching_character_entry(self):
+        bible = "Zaid: 28, short black hair, navy coat.\\nAmina: 25, long dark hair, emerald dress."
+        details = auto_producer_api.character_details_for_speaker(bible, "Amina")
+        self.assertEqual(details, "Amina: 25, long dark hair, emerald dress.")
+        self.assertNotIn("Zaid:", details)
+
+    def test_unknown_speaker_falls_back_to_full_character_bible(self):
+        bible = "Zaid: 28, navy coat.\\nAmina: 25, emerald dress."
+        self.assertEqual(auto_producer_api.character_details_for_speaker(bible, "Narrator"), bible)
+
+    def test_speaker_match_is_case_insensitive(self):
+        bible = "Zaid: 28, navy coat."
+        self.assertEqual(auto_producer_api.character_details_for_speaker(bible, "ZAID"), bible)
+
     def test_regenerated_scene_prompt_keeps_project_character_description(self):
         bible = "Zaid: 28 years old, short black hair, navy sherwani, small scar on left eyebrow."
         prompt = apply_character_bible("A close-up of Zaid entering the palace.", bible)
