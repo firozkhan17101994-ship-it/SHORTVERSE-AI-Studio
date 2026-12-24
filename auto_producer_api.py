@@ -151,6 +151,9 @@ def make_ai_image(prompt, target, width, height):
             candidate.raise_for_status()
             response = candidate
             break
+        except requests.HTTPError as exc:
+            # Authentication, quota, and invalid-request errors are not transient.
+            raise RuntimeError(f"Image provider rejected the request: {exc}") from exc
         except requests.RequestException as exc:
             last_error = exc
             if attempt < 2:
