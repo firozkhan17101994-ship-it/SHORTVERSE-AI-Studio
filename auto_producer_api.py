@@ -499,17 +499,22 @@ def render_multitrack_timeline(job_id: str):
                     first = frames[0]
                     expression = f"if(lt({time_var},{first['time']}),{first[field]},{expression})"
                     return expression
-                scale_expr = keyframe_expr("scale", 1.0)
-                local_time = f"(t-{start})"
-                x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
-                y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
-                opacity_expr = str(float(keyframes[-1]["opacity"])) if keyframes else "1.0"
+                if keyframes:
+                    scale_expr = keyframe_expr("scale", 1.0)
+                    local_time = f"(t-{start})"
+                    x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
+                    y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
+                    opacity_expr = str(float(keyframes[-1]["opacity"]))
+                    video_filters.append(
+                        f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
+                        f"format=rgba,colorchannelmixer=aa='{opacity_expr}'[{label}_kf]"
+                    )
+                    overlay_source = f"{label}_kf"
+                else:
+                    overlay_source = label
+                    x_expr, y_expr = "(W-w)/2", "(H-h)/2"
                 video_filters.append(
-                    f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
-                    f"format=rgba,colorchannelmixer=aa='{opacity_expr}'[{label}_kf]"
-                )
-                video_filters.append(
-                    f"[{current_video}][{label}_kf]overlay=x='{x_expr}':y='{y_expr}':"
+                    f"[{current_video}][{overlay_source}]overlay=x='{x_expr}':y='{y_expr}':"
                     f"enable='between(t,{start},{end})'[{next_label}]"
                 )
                 current_video = next_label
