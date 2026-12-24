@@ -143,6 +143,9 @@ class FrontendSyntaxTests(unittest.TestCase):
         gradle_properties = Path("mobile_app/android/gradle.properties").read_text(encoding="utf-8")
         self.assertIn("android.useAndroidX=true", gradle_properties)
         self.assertIn("setAllowFileAccess(false)", source)
+        self.assertIn("setBackendUrl(String url)", source)
+        self.assertIn("backendHost.equals(uri.getHost())", source)
+        self.assertIn("ShortverseNative.setBackendUrl(base())", html)
 
     def test_android_webview_blocks_file_url_cross_origin_and_mixed_content(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
