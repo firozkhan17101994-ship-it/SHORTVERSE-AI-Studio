@@ -503,7 +503,7 @@ def render_multitrack_timeline(job_id: str):
                 local_time = f"(t-{start})"
                 x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
                 y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
-                opacity_expr = keyframe_expr("opacity", 1.0, "T")
+                opacity_expr = str(float(keyframes[-1]["opacity"])) if keyframes else "1.0"
                 video_filters.append(
                     f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
                     f"format=rgba,colorchannelmixer=aa='{opacity_expr}'[{label}_kf]"
