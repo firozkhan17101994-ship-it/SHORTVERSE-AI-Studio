@@ -1030,6 +1030,31 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
         self.assertEqual(list((self.out / self.job_id).glob("timeline_text_*.txt")), [])
 
+    def test_multitrack_render_cleans_partial_output_and_text_on_ffmpeg_timeout(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = []
+        tracks[1]["clips"] = []
+        tracks[2]["clips"] = [{
+            "clip_id": "timeout-title", "kind": "text", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None,
+            "content": "Timeout cleanup", "asset": "", "volume": 1,
+            "fade_in": 0, "fade_out": 0, "text_animation": "none"
+        }]
+        for track in tracks[3:]:
+            track["clips"] = []
+        self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
+
+        def fake_process(command, capture_output=True, text=True, timeout=1800):
+            Path(command[-1]).write_bytes(b"partial output")
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 504)
+        self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
+        self.assertEqual(list((self.out / self.job_id).glob("timeline_text_*.txt")), [])
+
     def test_multitrack_render_handles_ffprobe_timeout(self):
         project_folder = self.out / self.job_id
         asset_dir = project_folder / "timeline_assets"
