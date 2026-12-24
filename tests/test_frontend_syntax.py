@@ -112,6 +112,11 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
 
+    def test_health_status_discloses_free_manual_storyboard_fallback(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("manual_storyboard_fallback", html)
+        self.assertIn("Manual image mode:", html)
+
     def test_storyboard_scene_has_manual_image_upload_control(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("Use uploaded image for this scene", html)
