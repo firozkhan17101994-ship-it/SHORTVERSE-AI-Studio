@@ -1,6 +1,6 @@
-import os, uuid, re, subprocess, shutil, time, json, zipfile, struct, hmac
+import os, uuid, re, subprocess, shutil, time, json, zipfile, struct, hmac, ipaddress
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 import requests
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
@@ -398,6 +398,27 @@ def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytea
     return payload
 
 
+def validate_provider_media_url(value: str) -> str:
+    """Accept only secure public HTTPS media URLs from the provider response."""
+    try:
+        parsed = urlsplit(str(value))
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if parsed.scheme != "https" or not host or parsed.username or parsed.password:
+            raise ValueError
+        if host in ("localhost",) or host.endswith((".localhost", ".local", ".internal")):
+            raise ValueError
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                raise ValueError
+        except ValueError as exc:
+            if host.replace(".", "").isdigit():
+                raise ValueError from exc
+        return str(value)
+    except Exception as exc:
+        raise RuntimeError("Provider returned an unsafe or invalid video media URL.") from exc
+
+
 def run_ai_video_job(job_id: str, request_data: dict):
     folder = VIDEO_OUT / job_id
     state_file = folder / "job.json"
@@ -463,6 +484,9 @@ def run_ai_video_job(job_id: str, request_data: dict):
                 except (ValueError, AttributeError):
                     job_status = json.loads(status_response.content.decode("utf-8"))
                 remote_status = str(job_status.get("status") or "").lower()
+                elapsed = max(0.0, 900.0 - max(0.0, job_deadline - time.monotonic()))
+                state.update({"progress":min(90, 20 + int(70 * elapsed / 900)), "message":"AI video provider is processing your clip."})
+                state_file.write_text(json.dumps(state), encoding="utf-8")
                 if remote_status == "succeeded":
                     break
                 if remote_status == "failed":
@@ -489,11 +513,14 @@ def run_ai_video_job(job_id: str, request_data: dict):
                 if encoded:
                     payload = base64.b64decode(encoded, validate=True)
                 elif media_url:
-                    media_response = requests.get(media_url, timeout=(20, 120), stream=True)
+                    safe_media_url = validate_provider_media_url(media_url)
+                    media_response = requests.get(safe_media_url, timeout=(20, 120), stream=True)
                     media_response.raise_for_status()
                     payload = read_video_response_limited(media_response)
                 else:
                     raise RuntimeError("Provider JSON did not contain a video URL or base64 video.")
+                if len(payload) > MAX_VIDEO_BYTES:
+                    raise RuntimeError("Generated video exceeds the configured provider response limit.")
             except (ValueError, TypeError, KeyError) as exc:
                 raise RuntimeError("Provider returned an unsupported video JSON response.") from exc
         # MP4 uses the ISO-BMFF ftyp signature at byte offset four.
