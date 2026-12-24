@@ -70,6 +70,12 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("ensureKeyframePair", html)
         self.assertIn("clip.keyframes.push({...clip.keyframes[0],time:endTime})", html)
 
+    def test_recent_projects_use_cards_and_open_editor_on_selection(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("row.className='projectCard'", html)
+        self.assertIn("className='projectCardInfo'", html)
+        self.assertIn("scrollIntoView({behavior:'smooth',block:'start'})", html)
+
     def test_premium_homepage_sections_and_responsive_navigation_exist(self):
         html = FRONTEND.read_text(encoding="utf-8")
         for section in ("appHeader", "hero", "toolGrid", "projectLibrary", "storyWorkspace", "referenceWorkspace", "audioWorkspace", "editorWorkspace"):
