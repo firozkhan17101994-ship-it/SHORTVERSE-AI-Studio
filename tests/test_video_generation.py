@@ -1,0 +1,73 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import auto_producer_api as api
+
+
+class FakeVideoResponse:
+    def __init__(self, content, content_type="video/mp4"):
+        self.content = content
+        self.headers = {"content-type": content_type}
+
+    def raise_for_status(self):
+        return None
+
+
+class VideoGenerationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.old_video_out = api.VIDEO_OUT
+        api.VIDEO_OUT = Path(self.temp_dir.name)
+        self.old_key = api.POLLINATIONS_KEY
+        api.POLLINATIONS_KEY = "test-key"
+
+    def tearDown(self):
+        api.VIDEO_OUT = self.old_video_out
+        api.POLLINATIONS_KEY = self.old_key
+        self.temp_dir.cleanup()
+
+    def test_free_model_duration_and_ratio_are_checked_before_provider_call(self):
+        job_id = "a" * 32
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video",
+            "allowed_durations": [4, 6],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get") as provider:
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video",
+                "duration": 8,
+                "aspect_ratio": "16:9",
+                "prompt": "A cinematic sunrise over mountains",
+            })
+        provider.assert_not_called()
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(state["status"], "failed")
+        self.assertIn("duration", state["message"].lower())
+
+    def test_direct_mp4_response_is_saved_and_job_completes(self):
+        job_id = "b" * 32
+        mp4 = b"\\x00\\x00\\x00\\x18ftypisom" + b"0" * 4096
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video",
+            "allowed_durations": [4],
+            "aspect_ratios": ["9:16", "16:9"],
+        }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(mp4)) as provider:
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video",
+                "duration": 4,
+                "aspect_ratio": "9:16",
+                "prompt": "A cinematic sunrise over mountains",
+            })
+        self.assertEqual(provider.call_count, 1)
+        target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+        self.assertEqual(target.read_bytes(), mp4)
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["size_bytes"], len(mp4))
+
+
+if __name__ == "__main__":
+    unittest.main()
