@@ -131,7 +131,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(manifest.json()["display"], "standalone")
         worker = self.client.get("/app/sw.js")
         self.assertEqual(worker.status_code, 200)
-        self.assertIn("shortverse-shell-v1", worker.text)
+        self.assertIn("shortverse-shell-v2", worker.text)
         icon = self.client.get("/app/icon.svg")
         self.assertEqual(icon.status_code, 200)
 
