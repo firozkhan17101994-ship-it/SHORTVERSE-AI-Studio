@@ -37,7 +37,7 @@ class StoryboardCoreTests(unittest.TestCase):
     def test_scene_character_selection_includes_multiple_named_characters(self):
         bible = "Zaid: navy coat\\nAmina: red scarf\\nKing: gold crown"
         selected = character_details_for_scene(bible, "Amina meets Zaid.")
-        self.assertEqual(selected, "Zaid: navy coat\\nAmina: red scarf")
+        self.assertEqual(selected, "Zaid: navy coat\nAmina: red scarf")
 
     def test_scene_character_selection_falls_back_when_no_name_matches(self):
         bible = "Zaid: navy coat\nAmina: red scarf"
