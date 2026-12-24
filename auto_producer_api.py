@@ -789,9 +789,15 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
         format_duration = float(media_info.get("format", {}).get("duration", 0))
     except (ValueError, TypeError):
         streams, format_duration = [], 0.0
-    if not any(stream.get("codec_type") == "video" for stream in streams) or format_duration <= 0:
+    video_streams = [stream for stream in streams if stream.get("codec_type") == "video"]
+    audio_streams = [stream for stream in streams if stream.get("codec_type") == "audio"]
+    dimensions_match = bool(video_streams) and (
+        int(video_streams[0].get("width", 0)) == width
+        and int(video_streams[0].get("height", 0)) == height
+    )
+    if not video_streams or not dimensions_match or (audio_labels and not audio_streams) or format_duration <= 0:
         output.unlink(missing_ok=True)
-        raise HTTPException(500, "FFmpeg output did not pass MP4 media verification.")
+        raise HTTPException(500, "FFmpeg output failed MP4 verification (video dimensions, audio stream or duration).")
     return {"status": "rendered", "filename": output.name, "duration": round(format_duration, 3),
             "track_count": plan["track_count"], "clip_count": plan["clip_count"],
             "width": width, "height": height, "size_bytes": output.stat().st_size,
