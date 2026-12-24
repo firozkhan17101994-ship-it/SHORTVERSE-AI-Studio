@@ -40,6 +40,10 @@ body{max-width:980px;padding:12px 14px 92px;background:radial-gradient(ellipse a
   <select id="aiVideoModel" aria-label="Free AI video model"><option value="">Loading free models…</option></select>
   <select id="aiVideoRatio" aria-label="Video aspect ratio"><option value="9:16">9:16 Shorts</option><option value="16:9">16:9 YouTube</option></select>
  </div>
+ <label class="tag" for="aiVideoImage">Image to Video · Upload start frame (PNG/JPG/WEBP, max 10 MB)</label>
+ <input id="aiVideoImage" type="file" accept="image/png,image/jpeg,image/webp">
+ <p class="tag">Image-to-video sirf un free models par chalega jo start-frame support advertise karte hain.</p>
+ <button id="startImageToVideo" class="secondary" type="button">Animate Uploaded Image</button>
  <label class="tag" for="aiVideoDuration">Clip duration</label>
  <select id="aiVideoDuration"><option value="4">4 seconds</option><option value="5">5 seconds</option><option value="6">6 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select>
  <div class="row"><button id="refreshAiVideoModels" class="secondary" type="button">Refresh free models</button><button id="startAiVideo" type="button">Generate AI Video</button></div>
@@ -357,12 +361,38 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   try{
    const r=await fetch(backend()+'/api/video/models',{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Model list unavailable');
    select.innerHTML='';
-   (d.models||[]).forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.title+(m.aspect_ratios?.length?' · '+m.aspect_ratios.join(', '):'');select.append(o)});
+   (d.models||[]).forEach(m=>{const o=document.createElement('option');o.value=m.id;const caps=m.video_capabilities||{};o.dataset.startFrame=String(!!(caps.start_frame||caps.startFrame));o.textContent=m.title+(o.dataset.startFrame==='true'?' · Image→Video':'')+(m.aspect_ratios?.length?' · '+m.aspect_ratios.join(', '):'');select.append(o)});
    if(!select.options.length)throw Error('Abhi koi free AI video model available nahi hai.');
    $('aiVideoStatus').textContent=(d.count||select.options.length)+' free model(s) available. Paid models hidden.';
   }catch(e){select.innerHTML='<option value="">No free model available</option>';$('aiVideoStatus').textContent=e.message}
  }
  $('refreshAiVideoModels').addEventListener('click',loadModels);
+ $('startImageToVideo').addEventListener('click',async()=>{
+  const prompt=$('aiVideoPrompt').value.trim(),model=$('aiVideoModel').value,file=$('aiVideoImage').files[0];
+  if(!file)return $('aiVideoStatus').textContent='Pehle ek reference image upload karo.';
+  if(prompt.length<10)return $('aiVideoStatus').textContent='Motion prompt kam se kam 10 characters ka likho.';
+  if(!model)return $('aiVideoStatus').textContent='Pehle free model select karo.';
+  const selected=$('aiVideoModel').selectedOptions[0];
+  if(selected?.dataset.startFrame!=='true')return $('aiVideoStatus').textContent='Selected model image-to-video support nahi karta. Image→Video label wala model select karo.';
+  const btn=$('startImageToVideo');btn.disabled=true;$('aiVideoPreview').hidden=true;$('aiVideoDownload').hidden=true;
+  try{
+   $('aiVideoStatus').textContent='Image upload ho rahi hai aur AI video job submit ho raha hai…';
+   const form=new FormData();form.append('image',file);form.append('prompt',prompt);form.append('model',model);form.append('duration',$('aiVideoDuration').value);form.append('aspect_ratio',$('aiVideoRatio').value);
+   const r=await fetch(backend()+'/api/video/generate-from-image',{method:'POST',headers:headers(),body:form});
+   const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start image-to-video generation');
+   let state=d;
+   while(state.status==='queued'||state.status==='processing'){
+    $('aiVideoStatus').textContent=state.message||'Uploaded image animate ho rahi hai…';
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const poll=await fetch(backend()+'/api/video/jobs/'+d.job_id,{headers:headers()});state=await poll.json();if(!poll.ok)throw Error(state.detail||'Video status check failed');
+   }
+   if(state.status!=='completed')throw Error(state.message||'Image-to-video generation failed');
+   const url=backend()+state.download_url;$('aiVideoPreview').src=url;$('aiVideoPreview').hidden=false;
+   $('aiVideoDownload').href=url;$('aiVideoDownload').hidden=false;
+   $('aiVideoStatus').textContent='Image-to-video ready · '+Math.round((state.size_bytes||0)/1024)+' KB';
+  }catch(e){$('aiVideoStatus').textContent='Image-to-video error: '+e.message}
+  finally{btn.disabled=false}
+ });
  $('startAiVideo').addEventListener('click',async()=>{
   const prompt=$('aiVideoPrompt').value.trim(),model=$('aiVideoModel').value;
   if(prompt.length<10)return $('aiVideoStatus').textContent='Prompt kam se kam 10 characters ka likho.';
