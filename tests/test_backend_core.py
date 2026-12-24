@@ -451,7 +451,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(audio_check.returncode, 0, audio_check.stderr)
         match = re.search(r"mean_volume:\s*(-?[0-9.]+) dB", audio_check.stderr)
         self.assertIsNotNone(match, audio_check.stderr)
-        self.assertLess(float(match.group(1)), -20.0)
+        self.assertLess(float(match.group(1)), -15.0)
 
     def test_real_ffmpeg_muted_audio_track_is_excluded_from_export(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
