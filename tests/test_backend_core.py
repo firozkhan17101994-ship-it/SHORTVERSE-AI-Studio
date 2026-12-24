@@ -161,7 +161,7 @@ class ProjectLifecycleTests(unittest.TestCase):
         content = response.content.decode("utf-8-sig")
         self.assertIn("1\n00:00:00,000 --> 00:00:05,000\nFirst scene", content)
         self.assertIn("2\n00:00:05,000 --> 00:00:11,000\nSecond scene", content)
-        self.assertNotIn("\\\\n", content)
+        self.assertNotIn("\\\n", content)
 
     def test_multitrack_defaults_and_persisted_overlapping_clips(self):
         response = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks")
@@ -381,7 +381,7 @@ class ProjectLifecycleTests(unittest.TestCase):
                         "streams": [{"codec_type": "video", "width": 1280, "height": 720}],
                         "format": {"duration": "2.0"}
                     }), stderr="")
-                return SimpleNamespace(returncode=0, stdout="video\\n", stderr="")
+                return SimpleNamespace(returncode=0, stdout="video\n", stderr="")
             output_path = Path(command[-1])
             output_path.write_bytes(b"fake mp4")
             return SimpleNamespace(returncode=0, stdout="", stderr="")
@@ -940,7 +940,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             track["clips"] = []
         self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         def fake_probe(command, capture_output=True, text=True, timeout=30):
-            return SimpleNamespace(returncode=0, stdout="audio\\n", stderr="")
+            return SimpleNamespace(returncode=0, stdout="audio\n", stderr="")
         with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/"+name), \
              patch.object(auto_producer_api.subprocess, "run", side_effect=fake_probe):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
@@ -1096,13 +1096,13 @@ class AIImageProviderReliabilityTests(unittest.TestCase):
 
 class CharacterBibleRegenerationTests(unittest.TestCase):
     def test_speaker_gets_only_matching_character_entry(self):
-        bible = "Zaid: 28, short black hair, navy coat.\\nAmina: 25, long dark hair, emerald dress."
+        bible = "Zaid: 28, short black hair, navy coat.\nAmina: 25, long dark hair, emerald dress."
         details = auto_producer_api.character_details_for_speaker(bible, "Amina")
         self.assertEqual(details, "Amina: 25, long dark hair, emerald dress.")
         self.assertNotIn("Zaid:", details)
 
     def test_unknown_speaker_falls_back_to_full_character_bible(self):
-        bible = "Zaid: 28, navy coat.\\nAmina: 25, emerald dress."
+        bible = "Zaid: 28, navy coat.\nAmina: 25, emerald dress."
         self.assertEqual(auto_producer_api.character_details_for_speaker(bible, "Narrator"), bible)
 
     def test_speaker_match_is_case_insensitive(self):
