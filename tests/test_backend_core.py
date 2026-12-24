@@ -912,8 +912,8 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(rendered.status_code, 200, rendered.text)
         download = self.client.get(rendered.json()["download_url"])
         self.assertEqual(download.status_code, 200)
-        self.assertEqual(rendered.json()["width"], 1920)
-        self.assertEqual(rendered.json()["height"], 1080)
+        self.assertEqual(rendered.json()["width"], 1080)
+        self.assertEqual(rendered.json()["height"], 1920)
         output = self.out / self.job_id / "multitrack_render.mp4"
         probe = subprocess.run([
             ffprobe, "-v", "error", "-show_entries", "stream=codec_type,start_time,width,height:format=duration",
@@ -924,8 +924,8 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertIn("video", stream_types)
         self.assertIn("audio", stream_types)
         video_stream = next(stream for stream in info["streams"] if stream["codec_type"] == "video")
-        self.assertEqual(video_stream["width"], 1920)
-        self.assertEqual(video_stream["height"], 1080)
+        self.assertEqual(video_stream["width"], 1080)
+        self.assertEqual(video_stream["height"], 1920)
         self.assertGreater(float(info["format"]["duration"]), 1.8)
         silence_check = subprocess.run([
             ffmpeg, "-i", str(output), "-af", "silencedetect=noise=-35dB:d=0.1",
@@ -960,7 +960,7 @@ class ProjectLifecycleTests(unittest.TestCase):
              patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
             response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
         self.assertEqual(response.status_code, 500)
-        self.assertIn("did not pass MP4 media verification", response.json()["detail"])
+        self.assertIn("failed MP4 verification", response.json()["detail"])
         self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
 
     def test_multitrack_render_handles_ffprobe_timeout(self):
