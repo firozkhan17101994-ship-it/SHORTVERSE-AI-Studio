@@ -34,6 +34,14 @@ class SceneEdit(BaseModel):
 class TimelineUpdate(BaseModel):
     durations: list[float]
 
+class TimelineKeyframe(BaseModel):
+    time: float = Field(ge=0, le=3600)
+    x: float = Field(default=0.5, ge=0, le=1)
+    y: float = Field(default=0.5, ge=0, le=1)
+    scale: float = Field(default=1.0, ge=0.1, le=4)
+    opacity: float = Field(default=1.0, ge=0, le=1)
+
+
 class TimelineClip(BaseModel):
     clip_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     kind: str = Field(default="media", pattern=r"^(media|text|image|audio|video)$")
@@ -50,6 +58,7 @@ class TimelineClip(BaseModel):
     text_animation: str = Field(default="none", pattern=r"^(none|fade|slide_up)$")
     video_transition: str = Field(default="cut", pattern=r"^(cut|fade)$")
     transition_duration: float = Field(default=0.4, ge=0.1, le=3)
+    keyframes: list[TimelineKeyframe] = Field(default_factory=list, max_length=30)
 
     @classmethod
     def validate_source_range(cls, values):
@@ -379,6 +388,7 @@ def get_timeline_render_plan(job_id: str):
                 "text_animation": clip.get("text_animation", "none"),
                 "video_transition": clip.get("video_transition", "cut"),
                 "transition_duration": min(float(clip.get("transition_duration", 0.4)), duration),
+                "keyframes": sorted([TimelineKeyframe(**frame).model_dump() for frame in clip.get("keyframes", [])], key=lambda frame: frame["time"]),
                 "asset_url": (f"/api/projects/{job_id}/timeline/assets/{Path(clip['asset']).name}" if clip.get("asset", "").startswith("timeline_assets/") else None),
             })
         planned_clips.sort(key=lambda item: (item["start"], item["clip_id"]))
