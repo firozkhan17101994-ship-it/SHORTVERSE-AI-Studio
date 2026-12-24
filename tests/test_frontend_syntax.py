@@ -115,6 +115,7 @@ class FrontendSyntaxTests(unittest.TestCase):
     def test_thumbnail_studio_creates_16_9_and_9_16_pngs_from_scene_images(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="thumbnailWorkspace"', html)
+        self.assertIn('href="#thumbnailWorkspace"', html)
         self.assertIn('id="thumbnailRatio"', html)
         self.assertIn('id="thumbnailCanvas"', html)
         self.assertIn('id="generateThumbnail"', html)
