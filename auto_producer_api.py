@@ -612,6 +612,7 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
     audio_labels = []
     input_index = 1
     overlay_index = 0
+    temporary_text_files = []
     assets = {item.get("filename") for item in data.get("timeline_assets", [])}
     def validate_stream(source: Path, expected: str, clip_id: str):
         try:
@@ -741,6 +742,7 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
                 if clip["content"].strip():
                     text_file = folder / f"timeline_text_{uuid.uuid4().hex}.txt"
                     text_file.write_text(clip["content"], encoding="utf-8")
+                    temporary_text_files.append(text_file)
                     label = f"text{overlay_index + 1}"
                     next_label = f"base{overlay_index + 1}"
                     start, end = clip["start"], clip["end"]
@@ -769,10 +771,16 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
     command += ["-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(output)]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
-    except subprocess.TimeoutExpired:
-        raise HTTPException(504, "Multitrack render exceeded the 30-minute limit.")
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+        except subprocess.TimeoutExpired:
+            output.unlink(missing_ok=True)
+            raise HTTPException(504, "Multitrack render exceeded the 30-minute limit.")
+    finally:
+        for temporary_text_file in temporary_text_files:
+            temporary_text_file.unlink(missing_ok=True)
     if result.returncode or not output.is_file() or output.stat().st_size == 0:
+        output.unlink(missing_ok=True)
         raise HTTPException(500, "Multitrack render failed: " + (result.stderr or "")[-1200:])
     try:
         verification = subprocess.run(
