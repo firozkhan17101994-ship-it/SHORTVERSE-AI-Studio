@@ -38,7 +38,7 @@ Then open `http://localhost:8000/` for the API root or `http://localhost:8000/ap
 
 - `OUTPUT_DIR` optionally changes where generated project files are stored; the default is `/tmp/shortverse`.
 - `SHORTVERSE_ACCESS_KEY` optionally protects project APIs. Set a long random secret in the backend host, then enter the same key in the studio's **Private access key** field. `/health` and the PWA shell remain public for connection checks and app loading; project APIs require the key. The key is stored in the browser's local storage on that device.
-- `POLLINATIONS_API_KEY` is required by the current AI image provider integration. Without it, the backend reports image generation as unconfigured and storyboard image generation returns a service error.
+- `POLLINATIONS_API_KEY` enables provider-based AI scene images. Without it, storyboards still generate in free manual mode with clearly labelled placeholders; upload your own PNG/JPG/WEBP image for each scene before rendering. AI image regeneration remains unavailable until a provider key is configured.
 - `POLLINATIONS_IMAGE_MODEL` optionally selects the configured image model; the current default is `flux`.
 - Text-to-speech uses the gTTS package and depends on network access to its provider.
 - No paid API is required by the local code path documented here. Provider availability, quotas, and terms can change; configure only services you have permission to use.
@@ -69,7 +69,7 @@ The test suite includes FFmpeg integration coverage for audio mixing/fades, vide
 ## Known limitations
 
 - The current health endpoint reports `voice_cloning_api: false`, `reference_conditioned_images: false`, and `ai_video_api: false`. Uploading a voice sample or character reference does not activate those capabilities.
-- AI image generation requires the configured provider key; it is not guaranteed to be available on a free tier.
+- Provider-based AI image generation requires a configured key and is not guaranteed to be available on a free tier; the manual storyboard/image-upload workflow works without a paid API.
 - Browser-local draft and timeline recovery data are stored on that device/browser. They are not a substitute for saving the project to the backend, and media files themselves are not embedded in the local recovery snapshot.
 - A successful CI APK build does not prove installation or runtime behavior on every physical Android device. PWA installation and live-host deployment should be tested on the target host/device.
 - Production deployment should configure HTTPS, persistent project storage, access controls and appropriate request/file limits before exposing user projects publicly.
