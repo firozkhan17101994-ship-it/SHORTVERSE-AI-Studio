@@ -2,7 +2,7 @@ import os, uuid, re, subprocess, shutil, time, json, zipfile, struct, hmac
 from pathlib import Path
 from urllib.parse import quote
 import requests
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +54,12 @@ class ProduceRequest(BaseModel):
 
 class StoryboardRequest(ProduceRequest):
     pass
+
+class VideoGenerationRequest(BaseModel):
+    prompt: str = Field(min_length=10, max_length=4000)
+    model: str = Field(min_length=3, max_length=160)
+    duration: int = Field(default=4, ge=3, le=10)
+    aspect_ratio: str = Field(default="9:16", pattern=r"^(9:16|16:9)$")
 
 class SceneEdit(BaseModel):
     visual_prompt: str = Field(min_length=5, max_length=4000)
@@ -327,7 +333,112 @@ def root():
 def health():
     return {"status":"ok","ffmpeg":bool(shutil.which("ffmpeg")),
             "ai_images_configured":bool(POLLINATIONS_KEY),"image_model":IMAGE_MODEL if POLLINATIONS_KEY else None,
-            "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":False}
+            "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":bool(POLLINATIONS_KEY),"ai_video_mode":"free-models-only"}
+
+
+VIDEO_OUT = OUT / "video_jobs"
+VIDEO_OUT.mkdir(parents=True, exist_ok=True)
+
+def free_video_models():
+    if not POLLINATIONS_KEY:
+        raise HTTPException(503, "AI video provider key is not configured on the backend.")
+    try:
+        response = requests.get("https://gen.pollinations.ai/video/models",
+            params={"free":"true"}, headers={"Authorization":"Bearer "+POLLINATIONS_KEY},
+            timeout=30)
+        response.raise_for_status()
+        payload = response.json()
+        models = payload if isinstance(payload, list) else payload.get("data", payload.get("models", []))
+        return [m for m in models if isinstance(m, dict)]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Could not load the free AI video model catalogue: "+str(exc))
+
+@app.get("/api/video/models")
+def list_free_video_models():
+    models = free_video_models()
+    safe = []
+    for item in models:
+        model_id = item.get("id") or item.get("name") or item.get("model")
+        if not model_id:
+            continue
+        safe.append({
+            "id": model_id,
+            "title": item.get("title") or item.get("name") or model_id,
+            "description": item.get("description") or "",
+            "aspect_ratios": item.get("aspect_ratios") or [],
+            "min_duration": item.get("min_duration"),
+            "max_duration": item.get("max_duration"),
+            "allowed_durations": item.get("allowed_durations") or []
+        })
+    return {"models": safe, "free_only": True, "count": len(safe)}
+
+def run_ai_video_job(job_id: str, request_data: dict):
+    folder = VIDEO_OUT / job_id
+    state_file = folder / "job.json"
+    state = {"job_id":job_id,"status":"processing","progress":5,"message":"Connecting to free AI video model."}
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        models = free_video_models()
+        requested_model = request_data["model"]
+        allowed_ids = {m.get("id") or m.get("name") or m.get("model") for m in models}
+        if requested_model not in allowed_ids:
+            raise RuntimeError("Selected model is not currently listed as free. Refresh the model list; no generation was submitted.")
+        state.update({"progress":15,"message":"Generating your video. This can take several minutes."})
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        endpoint = "https://gen.pollinations.ai/video/" + quote(request_data["prompt"], safe="")
+        response = requests.get(endpoint, params={
+            "model":requested_model,
+            "duration":request_data["duration"],
+            "aspect_ratio":request_data["aspect_ratio"]
+        }, headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 900))
+        response.raise_for_status()
+        content_type = response.headers.get("content-type","").lower()
+        payload = response.content
+        if "video/" not in content_type and not payload[:32].lstrip().startswith(b"\x00\x00"):
+            raise RuntimeError("Video provider did not return an MP4/video response.")
+        if len(payload) < 2048:
+            raise RuntimeError("Video provider returned an empty or incomplete video.")
+        output = folder / "generated.mp4"
+        output.write_bytes(payload)
+        state.update({"status":"completed","progress":100,"message":"AI video generated successfully.","filename":"generated.mp4","size_bytes":len(payload),"download_url":f"/api/video/jobs/{job_id}/download"})
+    except Exception as exc:
+        state.update({"status":"failed","progress":100,"message":str(exc)})
+    finally:
+        folder.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+
+@app.post("/api/video/generate")
+def start_ai_video_generation(request: VideoGenerationRequest, background_tasks: BackgroundTasks):
+    if not POLLINATIONS_KEY:
+        raise HTTPException(503, "AI video generation is unavailable: add a Pollinations key to the backend. No paid provider is enabled.")
+    job_id = uuid.uuid4().hex
+    folder = VIDEO_OUT / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    initial = {"job_id":job_id,"status":"queued","progress":0,"message":"Queued for free-model validation."}
+    (folder / "job.json").write_text(json.dumps(initial), encoding="utf-8")
+    background_tasks.add_task(run_ai_video_job, job_id, request.model_dump())
+    return initial
+
+@app.get("/api/video/jobs/{job_id}")
+def get_ai_video_job(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise HTTPException(400, "Invalid video job ID.")
+    state_file = VIDEO_OUT / job_id / "job.json"
+    if not state_file.is_file():
+        raise HTTPException(404, "Video job not found.")
+    return json.loads(state_file.read_text(encoding="utf-8"))
+
+@app.get("/api/video/jobs/{job_id}/download")
+def download_ai_video(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise HTTPException(400, "Invalid video job ID.")
+    target = VIDEO_OUT / job_id / "generated.mp4"
+    if not target.is_file():
+        raise HTTPException(404, "Generated video is not ready.")
+    return FileResponse(target, media_type="video/mp4", filename="SHORTVERSE-AI-Video.mp4")
 
 @app.post("/api/storyboard")
 def create_storyboard(req: StoryboardRequest):
