@@ -195,6 +195,7 @@ class FrontendSyntaxTests(unittest.TestCase):
         worker = (FRONTEND.parent / "sw.js").read_text(encoding="utf-8")
         self.assertIn('rel="manifest"', html)
         self.assertIn("navigator.serviceWorker.register('./sw.js'", html)
+        self.assertIn("location.pathname.startsWith('/app/')", html)
         self.assertIn('url.pathname.startsWith("/app/")', worker)
         self.assertIn('request.method !== "GET"', worker)
         self.assertIn('const CACHE_NAME = "shortverse-shell-v2"', worker)
