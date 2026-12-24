@@ -506,7 +506,7 @@ def render_multitrack_timeline(job_id: str):
                 opacity_expr = keyframe_expr("opacity", 1.0)
                 video_filters.append(
                     f"[{label}]scale=w='iw*{scale_expr}':h='ih*{scale_expr}':eval=frame,"
-                    f"format=rgba,colorchannelmixer=aa='{opacity_expr}'[{label}_kf]"
+                    f"format=rgba,lut=a='val*({opacity_expr})':eval=frame[{label}_kf]"
                 )
                 video_filters.append(
                     f"[{current_video}][{label}_kf]overlay=x='{x_expr}':y='{y_expr}':"
