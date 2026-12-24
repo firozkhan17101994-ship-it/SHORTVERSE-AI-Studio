@@ -121,6 +121,18 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.patch_out.stop()
         self.temp.cleanup()
 
+    def test_mp4_download_serves_file_from_valid_project(self):
+        video = self.out / self.job_id / "shortverse.mp4"
+        video.write_bytes(b"mock mp4 bytes")
+        response = self.client.get(f"/download/{self.job_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"mock mp4 bytes")
+        self.assertEqual(response.headers["content-type"], "video/mp4")
+
+    def test_mp4_download_rejects_invalid_project_id(self):
+        response = self.client.get("/download/not-a-valid-project-id")
+        self.assertEqual(response.status_code, 400)
+
     def test_pwa_app_route_serves_installable_shell_and_assets(self):
         if not auto_producer_api.STUDIO_ASSETS.is_dir():
             self.skipTest("PWA assets are not present in this checkout")
