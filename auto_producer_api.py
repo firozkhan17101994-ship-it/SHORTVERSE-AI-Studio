@@ -741,8 +741,7 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
             elif kind == "text":
                 if clip["content"].strip():
                     text_file = folder / f"timeline_text_{uuid.uuid4().hex}.txt"
-                    text_file.write_text(clip["content"], encoding="utf-8")
-                    temporary_text_files.append(text_file)
+                    temporary_text_files.append((text_file, clip["content"]))
                     label = f"text{overlay_index + 1}"
                     next_label = f"base{overlay_index + 1}"
                     start, end = clip["start"], clip["end"]
@@ -770,6 +769,8 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
         output.unlink()
     command += ["-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(output)]
+    for temporary_text_file, text_content in temporary_text_files:
+        temporary_text_file.write_text(text_content, encoding="utf-8")
     try:
         try:
             result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
@@ -777,7 +778,7 @@ def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = Tim
             output.unlink(missing_ok=True)
             raise HTTPException(504, "Multitrack render exceeded the 30-minute limit.")
     finally:
-        for temporary_text_file in temporary_text_files:
+        for temporary_text_file, _ in temporary_text_files:
             temporary_text_file.unlink(missing_ok=True)
     if result.returncode or not output.is_file() or output.stat().st_size == 0:
         output.unlink(missing_ok=True)
