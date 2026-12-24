@@ -237,7 +237,7 @@ body{background:radial-gradient(ellipse at 50% -10%,#201c49 0,#071021 54%,#050b1
 }
 
 .screenTopbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:19;padding:10px 4px 14px;background:#080f20f2;backdrop-filter:blur(14px);color:#fff}
-.screenTopbar[hidden]{display:none!important}.screenBack{width:42px;height:42px;border:1px solid #6b5c9b;border-radius:14px;background:#171b39;color:#fff;font-size:32px;line-height:1;cursor:pointer}.screenTitle{font-size:19px}.screenHomeMark{margin-left:auto;color:#c78bff;font-size:12px}
+.screenTopbar[hidden]{display:none!important}.screenBack{display:flex;align-items:center;gap:5px;height:42px;padding:0 11px;border:1px solid #6b5c9b;border-radius:14px;background:#171b39;color:#fff;font-size:16px;line-height:1;cursor:pointer}.screenBack>span:first-child{font-size:28px}.backLabel{font-size:12px;font-weight:700}.screenTitle{font-size:19px}.screenHomeMark{margin-left:auto;color:#c78bff;font-size:12px}
 body>[hidden]{display:none!important}
 .bottomNav a.active{color:#d18aff!important;text-shadow:0 0 12px #a85bff}
 
@@ -699,9 +699,10 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
  if(!header||!nav)return;
  const homeRoots=[header,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.recentProjectsFinal,.quickStartSection'))];
  const homeSet=new Set(homeRoots);
- const bar=document.createElement('div');bar.className='screenTopbar';bar.innerHTML='<button type="button" class="screenBack" aria-label="Back to Home">‹</button><strong class="screenTitle">SHORTVERSE</strong><span class="screenHomeMark">AI Studio</span>';
+ const bar=document.createElement('div');bar.className='screenTopbar';bar.innerHTML='<button type="button" class="screenBack" aria-label="Back to Home"><span aria-hidden="true">‹</span><span class="backLabel">Back</span></button><strong class="screenTitle">SHORTVERSE</strong><span class="screenHomeMark">AI Studio</span>';
  header.insertAdjacentElement('afterend',bar);
  const titleFor=el=>el.querySelector('h1,h2,h3')?.textContent?.trim()||'Studio';
+ let current='home';
  function show(target,update=true){
   const raw=typeof target==='string'?document.getElementById(target):target;if(!raw)return;
   const screen=(raw.id==='render'||raw.id==='download')?(raw.closest('.panel')||raw):raw;
@@ -712,12 +713,16 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
    for(let i=0;i<path.length-1;i++){const p=path[i],keep=path[i+1];Array.from(p.children).forEach(c=>{c.hidden=c!==keep})}
    screen.hidden=false;bar.hidden=false;bar.querySelector('.screenTitle').textContent=titleFor(screen);
   }else bar.hidden=true;
+  current=isHome?'home':(raw.id||screen.id);
   nav.querySelectorAll('a').forEach(a=>{const href=a.getAttribute('href');a.classList.toggle('active',isHome?href==='#homeTop':href==='#'+raw.id||href==='#'+screen.id)});
   window.scrollTo({top:0,behavior:'instant'});
-  if(update)history.pushState({shortverse:true,screen:isHome?'home':raw.id||screen.id},'',isHome?'#homeTop':'#'+raw.id);
+  if(update)history.pushState({shortverse:true,screen:current},'',isHome?'#homeTop':'#'+raw.id);
  }
  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1),target=document.getElementById(id);if(!target)return;e.preventDefault();show(target,true)});
- bar.querySelector('.screenBack').addEventListener('click',()=>show(header,true));
+ bar.querySelector('.screenBack').addEventListener('click',()=>{
+  show(header,false);
+  history.replaceState({shortverse:true,screen:'home'},'', '#homeTop');
+ });
  function resolve(){const id=location.hash.slice(1);show(id&&id!=='homeTop'?id:header,false)}
  window.addEventListener('popstate',resolve);window.addEventListener('hashchange',resolve);
  resolve();
