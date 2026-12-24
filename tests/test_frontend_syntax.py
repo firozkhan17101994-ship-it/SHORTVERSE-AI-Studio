@@ -131,7 +131,7 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn('@JavascriptInterface', source)
         self.assertIn('X-Shortverse-Key', source)
         self.assertIn('window.ShortverseNative.setAccessKey(key)', html)
-        self.assertIn('uri.getPath().startsWith("/android_asset/")', source)
+        self.assertIn("appassets.androidplatform.net", source)
 
     def test_android_webview_uses_https_asset_loader_for_backend_cors(self):
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
