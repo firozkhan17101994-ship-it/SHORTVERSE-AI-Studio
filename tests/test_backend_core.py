@@ -1028,3 +1028,51 @@ class TimelineClipGroupingTests(unittest.TestCase):
     def test_group_id_rejects_unsafe_characters(self):
         with self.assertRaises(ValueError):
             TimelineClip(clip_id="clip-a", kind="video", start=0, duration=3, group_id="group/unsafe")
+
+
+class AIImageProviderReliabilityTests(unittest.TestCase):
+    def test_transient_provider_failure_retries_and_saves_valid_image(self):
+        import tempfile
+        from io import BytesIO
+        from pathlib import Path
+        from unittest.mock import patch
+        from PIL import Image
+        import auto_producer_api as backend
+
+        buffer = BytesIO()
+        Image.effect_noise((128, 128), 100).convert("RGB").save(buffer, format="PNG")
+        payload = buffer.getvalue()
+        response = SimpleNamespace(
+            status_code=200,
+            headers={"content-type": "image/png"},
+            content=payload,
+            raise_for_status=lambda: None,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "scene.png"
+            with patch.object(backend, "POLLINATIONS_KEY", "test-key"), \
+                 patch.object(backend.requests, "get", side_effect=[backend.requests.ConnectionError("temporary"), response]) as get, \
+                 patch.object(backend.time, "sleep"):
+                backend.make_ai_image("test prompt", target, 128, 128)
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual(target.read_bytes(), payload)
+
+    def test_non_image_provider_response_does_not_create_scene_file(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import auto_producer_api as backend
+
+        response = SimpleNamespace(
+            status_code=200,
+            headers={"content-type": "text/html"},
+            content=b"x" * 6000,
+            raise_for_status=lambda: None,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "scene.png"
+            with patch.object(backend, "POLLINATIONS_KEY", "test-key"), \
+                 patch.object(backend.requests, "get", return_value=response):
+                with self.assertRaisesRegex(RuntimeError, "did not return an image"):
+                    backend.make_ai_image("test prompt", target, 128, 128)
+            self.assertFalse(target.exists())
