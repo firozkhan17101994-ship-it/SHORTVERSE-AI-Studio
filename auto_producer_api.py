@@ -336,7 +336,7 @@ def health():
             "storyboard_api":True,"manual_storyboard_fallback":True,"access_key_required":bool(ACCESS_KEY),"voice_sample_upload":True,"voice_cloning_api":False,"character_reference_upload":True,"reference_conditioned_images":False,"ai_video_api":bool(POLLINATIONS_KEY),"ai_video_mode":"free-models-only"}
 
 
-MAX_VIDEO_BYTES = 300 * 1024 * 1024  # Pollinations media response limit
+MAX_VIDEO_BYTES = 20 * 1024 * 1024  # Pollinations documents a 20 MB inline/downloaded video response limit.
 VIDEO_OUT = OUT / "video_jobs"
 VIDEO_OUT.mkdir(parents=True, exist_ok=True)
 VIDEO_INPUTS = VIDEO_OUT / "inputs"
