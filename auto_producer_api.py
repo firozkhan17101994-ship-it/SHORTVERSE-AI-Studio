@@ -58,7 +58,7 @@ class StoryboardRequest(ProduceRequest):
 class VideoGenerationRequest(BaseModel):
     prompt: str = Field(min_length=10, max_length=4000)
     model: str = Field(min_length=3, max_length=160)
-    duration: int = Field(default=4, ge=3, le=10)
+    duration: int = Field(default=4, ge=1, le=120)
     aspect_ratio: str = Field(default="9:16", pattern=r"^(9:16|16:9)$")
 
 class SceneEdit(BaseModel):
@@ -533,7 +533,7 @@ async def start_image_to_video_generation(
     background_tasks: BackgroundTasks,
     prompt: str = Form(..., min_length=10, max_length=4000),
     model: str = Form(..., min_length=3, max_length=160),
-    duration: int = Form(4, ge=3, le=10),
+    duration: int = Form(4, ge=1, le=120),
     aspect_ratio: str = Form("9:16", pattern=r"^(9:16|16:9)$"),
     image: UploadFile = File(...),
 ):
