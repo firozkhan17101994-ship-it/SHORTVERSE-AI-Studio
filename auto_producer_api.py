@@ -383,9 +383,22 @@ def run_ai_video_job(job_id: str, request_data: dict):
         state_file.write_text(json.dumps(state), encoding="utf-8")
         models = free_video_models()
         requested_model = request_data["model"]
-        allowed_ids = {m.get("id") or m.get("name") or m.get("model") for m in models}
-        if requested_model not in allowed_ids:
+        selected_model = next((m for m in models if (m.get("id") or m.get("name") or m.get("model")) == requested_model), None)
+        if selected_model is None:
             raise RuntimeError("Selected model is not currently listed as free. Refresh the model list; no generation was submitted.")
+        duration = int(request_data["duration"])
+        allowed_durations = selected_model.get("allowed_durations") or selected_model.get("allowedDurations") or []
+        minimum = selected_model.get("min_duration", selected_model.get("minDuration"))
+        maximum = selected_model.get("max_duration", selected_model.get("maxDuration"))
+        if allowed_durations and duration not in [int(value) for value in allowed_durations]:
+            raise RuntimeError("Selected duration is not supported by this free model. Choose a listed duration.")
+        if minimum is not None and duration < int(minimum):
+            raise RuntimeError("Selected duration is shorter than this model supports.")
+        if maximum is not None and duration > int(maximum):
+            raise RuntimeError("Selected duration exceeds this model's maximum.")
+        supported_ratios = selected_model.get("aspect_ratios") or selected_model.get("aspectRatios") or []
+        if supported_ratios and request_data["aspect_ratio"] not in supported_ratios:
+            raise RuntimeError("Selected aspect ratio is not supported by this free model.")
         state.update({"progress":15,"message":"Generating your video. This can take several minutes."})
         state_file.write_text(json.dumps(state), encoding="utf-8")
         endpoint = "https://gen.pollinations.ai/video/" + quote(request_data["prompt"], safe="")
