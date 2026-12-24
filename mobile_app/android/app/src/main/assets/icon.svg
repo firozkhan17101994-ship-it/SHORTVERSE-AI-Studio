@@ -1,6 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080d29"/><stop offset=".55" stop-color="#24105a"/><stop offset="1" stop-color="#071c43"/></linearGradient><linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff59ef"/><stop offset=".48" stop-color="#8b4cff"/><stop offset="1" stop-color="#22d9ff"/></linearGradient><linearGradient id="film" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#26d9ff"/><stop offset=".5" stop-color="#9a48ff"/><stop offset="1" stop-color="#ff4edb"/></linearGradient></defs>
-<rect x="15" y="15" width="482" height="482" rx="104" fill="url(#bg)" stroke="url(#neon)" stroke-width="13"/><rect x="37" y="37" width="438" height="438" rx="84" fill="none" stroke="#8d65ff" stroke-opacity=".35" stroke-width="3"/>
-<path d="M160 94 C85 111 86 204 162 239 L310 306 C354 326 349 377 305 395 C274 408 234 391 226 361" fill="none" stroke="url(#film)" stroke-width="42" stroke-linecap="round"/><path d="M160 94 C85 111 86 204 162 239 L310 306 C354 326 349 377 305 395 C274 408 234 391 226 361" fill="none" stroke="#f4eaff" stroke-opacity=".7" stroke-width="3" stroke-dasharray="8 12"/>
-<path d="M216 164 L327 226 L216 289 Z" fill="#fff" stroke="#bda0ff" stroke-width="10" stroke-linejoin="round"/><rect x="348" y="83" width="94" height="80" rx="19" fill="#101b50" stroke="url(#neon)" stroke-width="7"/><text x="395" y="137" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="43" fill="#fff">AI</text>
-<text x="256" y="444" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="38" letter-spacing="1" fill="#fff">SHORTVERSE</text><text x="256" y="477" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="22" fill="#9feaff">AI STUDIO</text></svg>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08051d"/><stop offset=".52" stop-color="#1a0750"/><stop offset="1" stop-color="#061a42"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff4ce8"/><stop offset=".48" stop-color="#8c35ff"/><stop offset="1" stop-color="#1de7ff"/></linearGradient>
+ <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f83cff"/><stop offset=".45" stop-color="#286bff"/><stop offset="1" stop-color="#e83bff"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#d8dcff"/><stop offset="1" stop-color="#a78aff"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="filmClip"><path d="M150 76 C77 106 93 191 163 226 L305 291 C365 319 343 382 291 391 C241 399 209 363 225 326 C238 294 274 278 302 260 C337 238 326 207 293 189 L176 128 C145 111 145 91 150 76Z"/></clipPath>
+</defs>
+<rect x="12" y="12" width="488" height="488" rx="96" fill="url(#bg)" stroke="url(#edge)" stroke-width="10"/>
+<rect x="25" y="25" width="462" height="462" rx="85" fill="none" stroke="#a44dff" stroke-opacity=".5" stroke-width="2"/>
+<path d="M150 76 C77 106 93 191 163 226 L305 291 C365 319 343 382 291 391 C241 399 209 363 225 326 C238 294 274 278 302 260 C337 238 326 207 293 189 L176 128 C145 111 145 91 150 76Z" fill="none" stroke="url(#ribbon)" stroke-width="38" stroke-linecap="round" filter="url(#glow)"/>
+<g clip-path="url(#filmClip)" opacity=".9"><rect x="96" y="184" width="250" height="48" fill="#080b35"/><path d="M90 194h270M90 222h270" stroke="#fff" stroke-width="4" stroke-dasharray="10 10"/><path d="M115 242h260v55H115z" fill="#10225c" opacity=".65"/><path d="M115 270h260" stroke="#fff" stroke-width="4" stroke-dasharray="10 10"/></g>
+<path d="M210 170 L337 245 L210 320Z" fill="url(#metal)" stroke="#fff" stroke-width="7" stroke-linejoin="round" filter="url(#glow)"/>
+<g stroke="#a45cff" stroke-width="4" fill="none" filter="url(#glow)"><path d="M365 93h80v80h-80z"/><path d="M405 93V62M365 116h-22M445 145h24M405 173v23M365 133h-32M445 111h27"/></g>
+<rect x="365" y="93" width="80" height="80" rx="15" fill="#10134d" stroke="#a96aff" stroke-width="4"/><text x="405" y="148" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="900" fill="#fff">AI</text>
+<text x="256" y="432" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="900" letter-spacing="-2" fill="url(#metal)">SHORTVERSE</text>
+<rect x="126" y="443" width="260" height="38" rx="18" fill="#27075c" stroke="url(#edge)" stroke-width="3"/><text x="256" y="471" text-anchor="middle" font-family="Arial,sans-serif" font-size="29" font-weight="800" font-style="italic" fill="#e8c9ff">AI Studio</text>
+</svg>
