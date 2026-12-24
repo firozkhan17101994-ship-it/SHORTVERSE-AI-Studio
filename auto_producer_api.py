@@ -58,6 +58,7 @@ class TimelineClip(BaseModel):
     text_animation: str = Field(default="none", pattern=r"^(none|fade|slide_up)$")
     video_transition: str = Field(default="cut", pattern=r"^(cut|fade)$")
     transition_duration: float = Field(default=0.4, ge=0.1, le=3)
+    keyframe_easing: str = Field(default="linear", pattern=r"^(linear|ease_in|ease_out|ease_in_out)$")
     keyframes: list[TimelineKeyframe] = Field(default_factory=list, max_length=30)
 
     @classmethod
@@ -516,7 +517,15 @@ def render_multitrack_timeline(job_id: str):
                         if t1 <= t0:
                             continue
                         v0, v1 = float(left[field]), float(right[field])
-                        interpolated = f"({v0}+({v1}-{v0})*({time_var}-{t0})/{t1-t0})"
+                        ratio = f"(({time_var}-{t0})/{t1-t0})"
+                        easing = clip.get("keyframe_easing", "linear")
+                        if easing == "ease_in":
+                            ratio = f"pow({ratio},2)"
+                        elif easing == "ease_out":
+                            ratio = f"(1-pow(1-{ratio},2))"
+                        elif easing == "ease_in_out":
+                            ratio = f"if(lt({ratio},0.5),2*pow({ratio},2),1-pow(1-({ratio}),2)*0.5)"
+                        interpolated = f"({v0}+({v1}-{v0})*{ratio})"
                         expression = f"if(lt({time_var},{t1}),{interpolated},{expression})"
                     first = frames[0]
                     expression = f"if(lt({time_var},{first['time']}),{first[field]},{expression})"
