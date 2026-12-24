@@ -384,7 +384,7 @@ def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytea
     if content_length:
         try:
             if int(content_length) > limit:
-                raise RuntimeError("Generated video exceeds the 300 MB provider response limit.")
+                raise RuntimeError("Generated video exceeds the configured provider response limit.")
         except ValueError:
             pass
     payload = bytearray()
@@ -393,7 +393,7 @@ def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytea
         if not chunk:
             continue
         if len(payload) + len(chunk) > limit:
-            raise RuntimeError("Generated video exceeds the 300 MB provider response limit.")
+            raise RuntimeError("Generated video exceeds the configured provider response limit.")
         payload.extend(chunk)
     return payload
 
