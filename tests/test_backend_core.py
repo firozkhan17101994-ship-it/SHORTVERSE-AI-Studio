@@ -963,6 +963,36 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertIn("failed MP4 verification", response.json()["detail"])
         self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
 
+    def test_multitrack_render_cleans_temporary_text_and_partial_output_on_ffmpeg_failure(self):
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = []
+        tracks[1]["clips"] = []
+        tracks[2]["clips"] = [{
+            "clip_id": "cleanup-title", "kind": "text", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None,
+            "content": "Temporary render text", "asset": "", "volume": 1,
+            "fade_in": 0, "fade_out": 0, "text_animation": "none"
+        }]
+        for track in tracks[3:]:
+            track["clips"] = []
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks}
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+        def fake_process(command, capture_output=True, text=True, timeout=1800):
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+            Path(command[-1]).write_bytes(b"partial output")
+            return SimpleNamespace(returncode=1, stdout="", stderr="simulated ffmpeg failure")
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse((self.out / self.job_id / "multitrack_render.mp4").exists())
+        self.assertEqual(list((self.out / self.job_id).glob("timeline_text_*.txt")), [])
+
     def test_multitrack_render_handles_ffprobe_timeout(self):
         project_folder = self.out / self.job_id
         asset_dir = project_folder / "timeline_assets"
