@@ -164,6 +164,28 @@ def apply_character_bible(prompt, character_description, speaker=""):
     scope = f" for speaker {speaker.strip()}" if (speaker or "").strip() else ""
     return prompt.rstrip() + " " + marker + description + scope
 
+def character_details_for_scene(character_description, scene_text):
+    """Return named character entries explicitly mentioned in this scene."""
+    description = (character_description or "").strip()
+    if not description:
+        return ""
+    entries = []
+    for line in description.splitlines():
+        clean = line.strip()
+        if not clean:
+            continue
+        name, separator, details = clean.partition(":")
+        if separator and name.strip() and details.strip():
+            entries.append((name.strip(), clean))
+    if not entries:
+        return description
+    scene = scene_text or ""
+    matched = [
+        entry for name, entry in entries
+        if re.search(r"(?<!\\w)" + re.escape(name) + r"(?!\\w)", scene, flags=re.IGNORECASE)
+    ]
+    return "\\n".join(matched) if matched else description
+
 def make_ai_image(prompt, target, width, height):
     if not POLLINATIONS_KEY:
         raise RuntimeError("AI image generation is not configured. Add POLLINATIONS_API_KEY in Render.")
@@ -246,11 +268,14 @@ def create_storyboard(req: StoryboardRequest):
         raise HTTPException(400, "Invalid project ID.")
     folder = OUT / job_id
     folder.mkdir(parents=True, exist_ok=True)
-    anchor = get_character_anchor(req.script, req.character_description)
+    anchor = get_character_anchor(req.script)
     result = {"job_id":job_id,"project_name":"Untitled Project","language":req.language,"aspect_ratio":req.aspect_ratio,"script":req.script,"character_description":req.character_description.strip(),"scenes":[],"status":"storyboard_ready"}
     try:
         for i, scene in enumerate(scenes, 1):
             prompt = visual_prompt(scene, i, len(scenes), req.aspect_ratio, anchor)
+            scene_characters = character_details_for_scene(req.character_description, scene)
+            if scene_characters:
+                prompt = apply_character_bible(prompt, scene_characters)
             image_name = f"scene_{i}.png"
             make_ai_image(prompt, folder / image_name, width, height)
             result["scenes"].append({"id":i,"story_text":scene,"visual_prompt":prompt,"image_url":f"/api/storyboard/{job_id}/image/{i}","status":"ready"})
