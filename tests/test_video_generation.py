@@ -126,6 +126,7 @@ class VideoGenerationTests(unittest.TestCase):
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video", "allowed_durations": [4],
             "aspect_ratios": ["9:16"],
+            "video_capabilities": {"start_frame": True},
         }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(mp4)) as provider:
             api.run_ai_video_job(job_id, {
                 "model": "publisher/free-video", "duration": 4,
@@ -136,6 +137,23 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(provider.call_args.kwargs["params"]["image"], image_url)
         state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
         self.assertEqual(state["status"], "completed")
+
+
+    def test_image_to_video_rejects_model_without_start_frame_capability(self):
+        job_id = "f" * 32
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/text-only-video", "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get") as provider:
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/text-only-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "Animate this still with gentle camera motion",
+                "image_url": "https://studio.example/api/video/input/" + ("a" * 32),
+            })
+        provider.assert_not_called()
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(state["status"], "failed")
+        self.assertIn("image-to-video", state["message"].lower())
 
 if __name__ == "__main__":
     unittest.main()
