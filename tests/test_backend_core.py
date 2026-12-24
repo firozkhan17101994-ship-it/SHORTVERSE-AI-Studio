@@ -385,6 +385,65 @@ class ProjectLifecycleTests(unittest.TestCase):
         red, green, blue = pixel.stdout[:3]
         self.assertGreater(blue, red + 40, f"Expected visible blue frame, got RGB {red},{green},{blue}")
 
+    def test_real_ffmpeg_applies_audio_clip_fades_in_export(self):
+        ffmpeg = auto_producer_api.shutil.which("ffmpeg")
+        if not ffmpeg:
+            self.skipTest("FFmpeg is required for the real media integration test.")
+        video_source = self.out / "fade-video.mp4"
+        audio_source = self.out / "fade-audio.wav"
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "color=c=green:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_source)
+        ], check=True, capture_output=True, timeout=60)
+        subprocess.run([
+            ffmpeg, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-c:a", "pcm_s16le", str(audio_source)
+        ], check=True, capture_output=True, timeout=60)
+        video_upload = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("fade-video.mp4", video_source.read_bytes(), "video/mp4")},
+        )
+        audio_upload = self.client.post(
+            f"/api/projects/{self.job_id}/timeline/assets",
+            files={"asset": ("fade-audio.wav", audio_source.read_bytes(), "audio/wav")},
+        )
+        self.assertEqual(video_upload.status_code, 200, video_upload.text)
+        self.assertEqual(audio_upload.status_code, 200, audio_upload.text)
+        tracks = self.client.get(f"/api/projects/{self.job_id}/timeline/tracks").json()["tracks"]
+        tracks[0]["clips"] = [{
+            "clip_id": "fade-video", "kind": "video", "start": 0, "duration": 2,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "",
+            "asset": video_upload.json()["asset"]
+        }]
+        tracks[1]["clips"] = [{
+            "clip_id": "faded-audio", "kind": "audio", "start": 0.2, "duration": 1.6,
+            "source_in": 0, "source_out": None, "scene_id": None, "content": "",
+            "asset": audio_upload.json()["asset"], "volume": 0.8,
+            "fade_in": 0.4, "fade_out": 0.4
+        }]
+        for track in tracks[2:]:
+            track["clips"] = []
+        saved = self.client.put(
+            f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks}
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        output = self.out / self.job_id / "multitrack_render.mp4"
+        decoded = subprocess.run([
+            ffmpeg, "-i", str(output), "-map", "0:a:0", "-ac", "1", "-ar", "8000",
+            "-f", "s16le", "-"
+        ], capture_output=True, check=True, timeout=30).stdout
+        samples = struct.unpack("<" + "h" * (len(decoded) // 2), decoded[:len(decoded) // 2 * 2])
+        def rms_at(timestamp):
+            start = int(timestamp * 8000)
+            window = samples[start:start + 400]
+            self.assertEqual(len(window), 400)
+            return (sum(value * value for value in window) / len(window)) ** 0.5
+        early, middle, late = rms_at(0.3), rms_at(1.0), rms_at(1.7)
+        self.assertGreater(middle, early * 2.0, f"Fade-in not audible: early={early}, middle={middle}")
+        self.assertGreater(middle, late * 2.0, f"Fade-out not audible: late={late}, middle={middle}")
+
     def test_real_ffmpeg_mixes_two_overlapping_audio_tracks(self):
         ffmpeg = auto_producer_api.shutil.which("ffmpeg")
         ffprobe = auto_producer_api.shutil.which("ffprobe")
