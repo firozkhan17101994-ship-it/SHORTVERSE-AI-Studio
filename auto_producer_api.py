@@ -507,8 +507,8 @@ def render_multitrack_timeline(job_id: str):
                     expression = f"if(lt({time_var},{first['time']}),{first[field]},{expression})"
                     return expression
                 if keyframes:
-                    scale_expr = keyframe_expr("scale", 1.0)
                     local_time = f"(t-{start})"
+                    scale_expr = keyframe_expr("scale", 1.0, local_time)
                     x_expr = f"(W-w)*{keyframe_expr('x', 0.5, local_time)}"
                     y_expr = f"(H-h)*{keyframe_expr('y', 0.5, local_time)}"
                     opacity_expr = str(float(keyframes[-1]["opacity"]))
