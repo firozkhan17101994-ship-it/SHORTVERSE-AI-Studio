@@ -121,7 +121,7 @@ class VideoGenerationTests(unittest.TestCase):
 
     def test_declared_content_length_over_limit_is_rejected_before_streaming(self):
         class LargeDeclaredResponse:
-            headers = {"content-length": str(api.MAX_VIDEO_BYTES + 1)}
+            headers = {"content-length": "17"}
             stream_started = False
 
             def iter_content(self, chunk_size):
@@ -129,26 +129,31 @@ class VideoGenerationTests(unittest.TestCase):
                 yield b"x"
 
         response = LargeDeclaredResponse()
-        with self.assertRaisesRegex(RuntimeError, "300 MB"):
-            api.read_video_response_limited(response)
+        with self.assertRaisesRegex(RuntimeError, "configured provider response limit"):
+            api.read_video_response_limited(response, limit=16)
         self.assertFalse(response.stream_started)
 
-    def test_oversized_provider_video_is_rejected(self):
-        job_id = "g" * 32
+    def test_streaming_video_response_stops_at_configured_limit(self):
+        class ChunkedResponse:
+            headers = {}
 
-        class OversizedStreamingResponse(FakeVideoResponse):
             def iter_content(self, chunk_size):
-                yield bytes([0, 0, 0, 24]) + b"ftypisom"
-                chunk = b"0" * chunk_size
-                remaining = api.MAX_VIDEO_BYTES
-                while remaining > 0:
-                    yield chunk
-                    remaining -= len(chunk)
+                yield b"12345678"
+                yield b"abcdefgh"
+                yield b"overflow"
 
+        with self.assertRaisesRegex(RuntimeError, "configured provider response limit"):
+            api.read_video_response_limited(ChunkedResponse(), limit=16)
+
+    def test_oversized_provider_video_is_rejected_without_buffering_hundreds_of_mb(self):
+        job_id = "g" * 32
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video", "allowed_durations": [4],
             "aspect_ratios": ["9:16"],
-        }]), patch.object(api.requests, "get", return_value=OversizedStreamingResponse(b"")):
+        }]), patch.object(api.requests, "get", return_value=FakeVideoResponse(b"unused")), patch.object(
+            api, "read_video_response_limited",
+            side_effect=RuntimeError("Generated video exceeds the configured provider response limit.")
+        ):
             api.run_ai_video_job(job_id, {
                 "model": "publisher/free-video", "duration": 4,
                 "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
@@ -157,7 +162,7 @@ class VideoGenerationTests(unittest.TestCase):
         state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
         self.assertFalse(target.exists())
         self.assertEqual(state["status"], "failed")
-        self.assertIn("300 MB", state["message"])
+        self.assertIn("configured provider response limit", state["message"])
 
 
     def test_image_to_video_passes_start_frame_url_to_provider(self):
