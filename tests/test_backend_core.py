@@ -439,6 +439,43 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual((response.json()["width"], response.json()["height"]), (1920, 1080))
         self.assertIn("color=c=black:s=1920x1080:r=25:d=2.0", commands[0])
 
+    def test_storyboard_render_verifies_1080p_mp4_with_audio(self):
+        folder = self.out / self.job_id
+        data_path = folder / "storyboard.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        for index, scene in enumerate(data["scenes"], 1):
+            scene["audio_file"] = f"voice_{index}.mp3"
+            (folder / scene["audio_file"]).write_bytes(b"fixture audio")
+            (folder / f"scene_{scene['id']}.png").write_bytes(b"fixture image")
+        data_path.write_text(json.dumps(data), encoding="utf-8")
+        commands = []
+
+        def fake_process(command, capture_output=True, text=True, timeout=None):
+            commands.append(command)
+            if command[0] == "/usr/bin/ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
+                    "streams": [
+                        {"codec_type": "video", "width": 1080, "height": 1920},
+                        {"codec_type": "audio"}
+                    ],
+                    "format": {"duration": "11.0"}
+                }), stderr="")
+            Path(command[-1]).write_bytes(b"mock media")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+             patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
+            response = self.client.post(
+                f"/api/render/{self.job_id}",
+                json={"quality": "1080p", "subtitle_size": 32, "subtitle_position": "middle",
+                      "subtitle_color": "yellow"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()["width"], response.json()["height"]), (1080, 1920))
+        self.assertEqual(response.json()["duration"], 11.0)
+        self.assertTrue((folder / "shortverse.mp4").is_file())
+        self.assertTrue(any(command[0] == "/usr/bin/ffprobe" for command in commands))
+
     def test_multitrack_render_rejects_unsupported_export_quality(self):
         response = self.client.post(
             f"/api/projects/{self.job_id}/timeline/render", json={"quality": "4k"}
