@@ -115,15 +115,26 @@ function updateTimelineHistoryButtons(){
 function undoTimeline(){
  if(!timelineUndo.length)return;
  timelineRedo.push(JSON.stringify(timelineTracks));
+ if(timelineRedo.length>60)timelineRedo.shift();
  timelineTracks=JSON.parse(timelineUndo.pop());
  renderMultitrack();$('saveMultitrack').disabled=false;updateTimelineHistoryButtons();
+ $('multitrackStatus').textContent='Undo applied. Save the timeline to keep this version.';
 }
 function redoTimeline(){
  if(!timelineRedo.length)return;
  timelineUndo.push(JSON.stringify(timelineTracks));
+ if(timelineUndo.length>60)timelineUndo.shift();
  timelineTracks=JSON.parse(timelineRedo.pop());
  renderMultitrack();$('saveMultitrack').disabled=false;updateTimelineHistoryButtons();
+ $('multitrackStatus').textContent='Redo applied. Save the timeline to keep this version.';
 }
+window.addEventListener('keydown',event=>{
+ const target=event.target;const typing=target&&(target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(target.tagName));
+ if(typing||!(event.ctrlKey||event.metaKey)||event.altKey)return;
+ const key=event.key.toLowerCase();
+ if(key==='z'){event.preventDefault();if(event.shiftKey)redoTimeline();else undoTimeline()}
+ else if(key==='y'){event.preventDefault();redoTimeline()}
+});
 function renderMultitrack(){
  const host=$('multitrackLanes');if(!host)return;host.innerHTML='';
  if(!projectId){host.textContent='Generate or open a project first.';return}
