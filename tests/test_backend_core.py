@@ -1362,10 +1362,12 @@ class ProjectLifecycleTests(unittest.TestCase):
 class ManualStoryboardFallbackTests(unittest.TestCase):
     def test_storyboard_without_provider_creates_manual_image_placeholders(self):
         with tempfile.TemporaryDirectory() as folder:
-            with patch.object(auto_producer_api, "OUT", Path(folder)), \\
-                 patch.object(auto_producer_api, "POLLINATIONS_KEY", ""), \\
-                 patch.object(auto_producer_api, "split_script", return_value=["Scene one", "Scene two", "Scene three", "Scene four"]), \\
-                 patch.object(auto_producer_api, "visual_prompt", return_value="cinematic scene"):
+            with (
+                patch.object(auto_producer_api, "OUT", Path(folder)),
+                patch.object(auto_producer_api, "POLLINATIONS_KEY", ""),
+                patch.object(auto_producer_api, "split_script", return_value=["Scene one", "Scene two", "Scene three", "Scene four"]),
+                patch.object(auto_producer_api, "visual_prompt", return_value="cinematic scene"),
+            ):
                 request = auto_producer_api.StoryboardRequest(script="A complete story with enough words for storyboard generation.", scene_count=4, aspect_ratio="9:16")
                 result = auto_producer_api.create_storyboard(request)
                 self.assertEqual(len(result["scenes"]), 4)
