@@ -378,6 +378,21 @@ def list_free_video_models():
         })
     return {"models": safe, "free_only": True, "count": len(safe)}
 
+def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytes:
+    """Read a provider response without buffering more than the configured media limit."""
+    chunks = []
+    total = 0
+    iterator = response.iter_content(chunk_size=64 * 1024) if hasattr(response, "iter_content") else (response.content,)
+    for chunk in iterator:
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > limit:
+            raise RuntimeError("Generated video exceeds the 20 MB provider response limit.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def run_ai_video_job(job_id: str, request_data: dict):
     folder = VIDEO_OUT / job_id
     state_file = folder / "job.json"
@@ -419,10 +434,10 @@ def run_ai_video_job(job_id: str, request_data: dict):
         if request_data.get("image_url"):
             video_params["image"] = request_data["image_url"]
         response = requests.get(endpoint, params=video_params,
-            headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300))
+            headers={"Authorization":"Bearer "+POLLINATIONS_KEY}, timeout=(20, 300), stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type","").lower()
-        payload = response.content
+        payload = read_video_response_limited(response)
         # Support direct MP4 responses and JSON-wrapped provider results.
         if "json" in content_type or payload[:1] in (b"{", b"["):
             try:
@@ -435,16 +450,13 @@ def run_ai_video_job(job_id: str, request_data: dict):
                 if encoded:
                     payload = base64.b64decode(encoded, validate=True)
                 elif media_url:
-                    media_response = requests.get(media_url, timeout=(20, 120))
+                    media_response = requests.get(media_url, timeout=(20, 120), stream=True)
                     media_response.raise_for_status()
-                    payload = media_response.content
+                    payload = read_video_response_limited(media_response)
                 else:
                     raise RuntimeError("Provider JSON did not contain a video URL or base64 video.")
             except (ValueError, TypeError, KeyError) as exc:
                 raise RuntimeError("Provider returned an unsupported video JSON response.") from exc
-        # Keep provider output within the documented 20 MB media response limit.
-        if len(payload) > MAX_VIDEO_BYTES:
-            raise RuntimeError("Generated video exceeds the 20 MB provider response limit.")
         # MP4 uses the ISO-BMFF ftyp signature at byte offset four.
         if len(payload) < 2048 or payload[4:8] != b"ftyp":
             raise RuntimeError("Video provider did not return a valid MP4 file.")
