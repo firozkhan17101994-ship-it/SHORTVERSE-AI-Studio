@@ -33,6 +33,12 @@ class InlineScriptExtractor(HTMLParser):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for frontend syntax validation")
 class FrontendSyntaxTests(unittest.TestCase):
+    def test_timeline_media_preview_has_keyframe_scrubber(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn("Keyframe preview time", html)
+        self.assertIn("applyKeyframePreview", html)
+        self.assertIn("media.addEventListener('timeupdate'", html)
+
     def test_keyframe_editor_exposes_start_and_end_property_controls(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("input.setAttribute('aria-label',label+' '+point)", html)
