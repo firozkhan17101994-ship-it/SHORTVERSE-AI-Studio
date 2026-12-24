@@ -121,6 +121,41 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.patch_out.stop()
         self.temp.cleanup()
 
+    def test_project_thumbnail_upload_and_download_round_trip(self):
+        from io import BytesIO
+        from PIL import Image
+        buffer = BytesIO()
+        Image.new("RGB", (1280, 720), "navy").save(buffer, format="PNG")
+        uploaded = self.client.post(
+            f"/api/projects/{self.job_id}/thumbnail",
+            files={"thumbnail": ("thumbnail.png", buffer.getvalue(), "image/png")},
+        )
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        self.assertTrue((self.out / self.job_id / "thumbnail.png").is_file())
+        downloaded = self.client.get(f"/api/projects/{self.job_id}/thumbnail")
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertEqual(downloaded.headers["content-type"], "image/png")
+        with Image.open(BytesIO(downloaded.content)) as image:
+            self.assertEqual(image.size, (1280, 720))
+
+    def test_project_thumbnail_rejects_wrong_dimensions_and_non_png(self):
+        from io import BytesIO
+        from PIL import Image
+        wrong_size = BytesIO()
+        Image.new("RGB", (640, 480), "navy").save(wrong_size, format="PNG")
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/thumbnail",
+            files={"thumbnail": ("thumbnail.png", wrong_size.getvalue(), "image/png")},
+        )
+        self.assertEqual(response.status_code, 400)
+        wrong_format = BytesIO()
+        Image.new("RGB", (1280, 720), "navy").save(wrong_format, format="JPEG")
+        response = self.client.post(
+            f"/api/projects/{self.job_id}/thumbnail",
+            files={"thumbnail": ("thumbnail.png", wrong_format.getvalue(), "image/png")},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_mp4_download_serves_file_from_valid_project(self):
         video = self.out / self.job_id / "shortverse.mp4"
         video.write_bytes(b"mock mp4 bytes")
