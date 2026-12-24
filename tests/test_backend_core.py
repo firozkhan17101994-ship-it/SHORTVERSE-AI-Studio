@@ -1406,6 +1406,29 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertFalse((self.out.parent / "outside.txt").exists())
 
 
+    def test_restore_rejects_windows_style_path_separators(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr(r"folder\\..\\outside.txt", "unsafe")
+            archive.writestr("storyboard.json", json.dumps({"scenes": [{"id": 1}]}))
+        response = self.client.post(
+            "/api/projects/import-archive",
+            files={"archive": ("unsafe.zip", buffer.getvalue(), "application/zip")},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_restore_rejects_duplicate_archive_paths(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("storyboard.json", json.dumps({"scenes": [{"id": 1}]}))
+            archive.writestr("storyboard.json", json.dumps({"scenes": [{"id": 2}]}))
+        response = self.client.post(
+            "/api/projects/import-archive",
+            files={"archive": ("duplicate.zip", buffer.getvalue(), "application/zip")},
+        )
+        self.assertEqual(response.status_code, 400)
+
+
 class ManualStoryboardFallbackTests(unittest.TestCase):
     def test_storyboard_without_provider_creates_manual_image_placeholders(self):
         with tempfile.TemporaryDirectory() as folder:
