@@ -70,6 +70,49 @@ class VideoGenerationTests(unittest.TestCase):
 
 
 
+    def test_async_provider_job_is_polled_and_mp4_result_is_saved(self):
+        job_id = "h" * 32
+        mp4 = bytes([0, 0, 0, 24]) + b"ftypisom" + b"async-video" * 400
+        provider_job_id = "provider-job_123"
+
+        class AsyncSubmitResponse(FakeVideoResponse):
+            status_code = 202
+            def __init__(self):
+                super().__init__(json.dumps({"id": provider_job_id, "status": "pending"}).encode(), "application/json")
+
+        class JobStatusResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"id": provider_job_id, "status": "succeeded"}
+
+        result_response = FakeVideoResponse(mp4)
+        def provider_get(url, **kwargs):
+            if url.endswith("/video/A%20cinematic%20sunrise%20over%20mountains"):
+                return AsyncSubmitResponse()
+            if url.endswith("/v1/jobs/" + provider_job_id):
+                return JobStatusResponse()
+            if url.endswith("/v1/jobs/" + provider_job_id + "/result"):
+                return result_response
+            raise AssertionError("Unexpected provider URL: " + url)
+
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video", "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get", side_effect=provider_get) as provider, patch.object(api.time, "sleep"):
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
+            })
+
+        target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertEqual(target.read_bytes(), mp4)
+        self.assertEqual(state["status"], "completed")
+        submit_call = provider.call_args_list[0]
+        self.assertEqual(submit_call.kwargs["headers"]["Prefer"], "respond-async")
+        self.assertEqual(provider.call_count, 3)
+
     def test_json_base64_mp4_response_is_saved_and_job_completes(self):
         job_id = "c" * 32
         import base64
