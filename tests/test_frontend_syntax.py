@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import tempfile
@@ -110,6 +111,24 @@ class FrontendSyntaxTests(unittest.TestCase):
             self.assertIn(section, html)
         self.assertIn("@media(min-width:720px)", html)
         self.assertIn("href=\"#storyWorkspace\"", html)
+
+    def test_pwa_manifest_has_installable_app_metadata(self):
+        assets = FRONTEND.parent
+        manifest = json.loads((assets / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], "SHORTVERSE AI Studio")
+        self.assertEqual(manifest["start_url"], "/app/")
+        self.assertEqual(manifest["scope"], "/app/")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertTrue(manifest["icons"])
+
+    def test_pwa_shell_registration_and_offline_cache_exclude_api(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        worker = (FRONTEND.parent / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('rel="manifest"', html)
+        self.assertIn("navigator.serviceWorker.register('./sw.js'", html)
+        self.assertIn('url.pathname.startsWith("/app/")', worker)
+        self.assertIn('request.method !== "GET"', worker)
+        self.assertIn('const CACHE_NAME = "shortverse-shell-v1"', worker)
 
     def test_inline_javascript_parses(self):
         html = FRONTEND.read_text(encoding="utf-8")
