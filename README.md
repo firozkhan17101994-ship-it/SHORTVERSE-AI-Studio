@@ -7,6 +7,7 @@ A mobile-first, self-hostable story and short-video production studio. The repos
 - Create storyboards from scripts (4–8 scenes) and choose 9:16 or 16:9.
 - Edit scene text and visual prompts; manage project character notes and structured character profiles.
 - Upload reference images and voice samples (upload support does not mean reference-conditioned image generation or voice cloning is available).
+- Upload your own PNG/JPG/WEBP image for any storyboard scene (up to 10 MB) as a no-provider/manual visual workflow.
 - Build and edit a multitrack timeline with video, image, audio and text clips, trims, fades, visibility/mute controls and keyframe effects.
 - Export timeline MP4 with FFmpeg in 720p or 1080p, preserving the selected portrait or landscape aspect ratio.
 - Generate/download subtitle files and project backup archives.
