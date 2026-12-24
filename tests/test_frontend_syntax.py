@@ -84,6 +84,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("className='projectCardInfo'", html)
         self.assertIn("scrollIntoView({behavior:'smooth',block:'start'})", html)
 
+    def test_homepage_includes_copyright_safety_checklist(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="rightsGuide"', html)
+        self.assertIn("licence/permission", html)
+        self.assertIn("YouTube Audio Library", html)
+        self.assertIn("zero-risk guarantee nahi deti", html)
+
     def test_premium_homepage_sections_and_responsive_navigation_exist(self):
         html = FRONTEND.read_text(encoding="utf-8")
         for section in ("appHeader", "hero", "toolGrid", "projectLibrary", "storyWorkspace", "referenceWorkspace", "audioWorkspace", "editorWorkspace"):
