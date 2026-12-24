@@ -235,6 +235,11 @@ body{background:radial-gradient(ellipse at 50% -10%,#201c49 0,#071021 54%,#050b1
  .finalProjectGrid{gap:8px!important}.finalProjectGrid .projectCover{height:clamp(105px,26vw,165px)!important}.finalProjectGrid .projectCardInfo{font-size:12px!important;padding:7px 8px 2px!important}
  .quickStartGrid{gap:8px!important}.quickStartCard{min-height:142px!important;padding:8px 4px!important}.quickStartCard span{font-size:36px!important}.quickStartCard b{font-size:12px!important}.quickStartCard small{font-size:10px!important}
 }
+
+.screenTopbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:19;padding:10px 4px 14px;background:#080f20f2;backdrop-filter:blur(14px);color:#fff}
+.screenTopbar[hidden]{display:none!important}.screenBack{width:42px;height:42px;border:1px solid #6b5c9b;border-radius:14px;background:#171b39;color:#fff;font-size:32px;line-height:1;cursor:pointer}.screenTitle{font-size:19px}.screenHomeMark{margin-left:auto;color:#c78bff;font-size:12px}
+body>[hidden]{display:none!important}
+.bottomNav a.active{color:#d18aff!important;text-shadow:0 0 12px #a85bff}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader" id="homeTop">
   <a class="menuLink" href="#projectLibrary" aria-label="Projects">☰</a>
@@ -686,4 +691,46 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
  loadModels();
 })();
 </script>
-\n</body></html>
+\n<script>
+/* Dedicated screen navigation: tools open as screens, Back returns Home */
+(function(){
+ const body=document.body, header=document.querySelector('.appHeader'), nav=document.querySelector('.bottomNav');
+ if(!header||!nav)return;
+ const directChild=(el)=>{let n=el;while(n&&n.parentElement!==body)n=n.parentElement;return n&&n.parentElement===body?n:null};
+ const homeIds=['homeTop','projectLibrary','formatGrid','quickStartSection'];
+ const homeNodes=new Set([header,nav,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.recentProjectsFinal,.quickStartSection'))]);
+ let current='home';
+ const titleFor=(el)=>{const h=el.querySelector('h1,h2,h3');return h?.textContent?.trim()||'Studio';};
+ const bar=document.createElement('div');bar.className='screenTopbar';bar.innerHTML='<button type="button" class="screenBack" aria-label="Back to Home">‹</button><strong class="screenTitle">SHORTVERSE</strong><span class="screenHomeMark">AI Studio</span>';
+ header.insertAdjacentElement('afterend',bar);
+ function show(target,update=true){
+  const node=typeof target==='string'?document.getElementById(target):target;
+  if(!node)return;
+  const screen=directChild(node);if(!screen)return;
+  const isHome=screen===header||homeNodes.has(screen);
+  current=isHome?'home':screen.id||'tool';
+  Array.from(body.children).forEach(el=>{
+   if(el===header||el===nav||el===bar)return;
+   el.hidden=isHome?!homeNodes.has(el):el!==screen;
+  });
+  bar.hidden=isHome;
+  if(!isHome){bar.querySelector('.screenTitle').textContent=titleFor(screen);window.scrollTo({top:0,behavior:'instant'});}
+  else window.scrollTo({top:0,behavior:'instant'});
+  nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',isHome?a.getAttribute('href')==='#homeTop':a.getAttribute('href')==='#'+current));
+  if(update){const hash=isHome?'#homeTop':'#'+(node.id||screen.id);history.pushState({shortverse:true,screen:current},'',hash);}
+ }
+ function resolveHash(){const id=decodeURIComponent(location.hash.slice(1));if(!id||id==='homeTop'){show(header,false);return;}show(id,false);}
+ document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');if(!a)return;
+  const id=a.getAttribute('href').slice(1);if(!id)return;
+  const target=document.getElementById(id);if(!target)return;
+  e.preventDefault();show(target,true);
+ });
+ bar.querySelector('.screenBack').addEventListener('click',()=>show(header,true));
+ window.addEventListener('popstate',resolveHash);
+ window.addEventListener('hashchange',resolveHash);
+ if(location.hash&&location.hash!=='#homeTop')resolveHash();
+ else show(header,false);
+})();
+</script>
+</body></html>
