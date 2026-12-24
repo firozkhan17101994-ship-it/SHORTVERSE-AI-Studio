@@ -287,7 +287,7 @@ $('saveTimeline').onclick=async()=>{if(!projectId)return;const values=Array.from
 $('render').onclick=async()=>{if(!projectId)return;say('Approved storyboard se video render ho raha hai...');$('render').disabled=true;try{const r=await fetch(base()+'/api/render/'+projectId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quality:$('exportQuality').value,subtitle_size:Number($('subtitleSize').value),subtitle_position:$('subtitlePosition').value,subtitle_color:$('subtitleColor').value})});if(!r.ok)throw Error(await r.text());const d=await r.json();$('download').href=base()+'/download/'+encodeURIComponent(d.job_id);$('download').hidden=false;$('renderPreview').crossOrigin='anonymous';loadProtectedMedia($('renderPreview'),base()+'/download/'+encodeURIComponent(d.job_id)+'?preview='+Date.now()).catch(error=>say(error.message));$('renderPreview').style.display='block';$('subtitles').href=base()+'/download/'+encodeURIComponent(d.job_id)+'/subtitles';$('subtitles').hidden=false;say('Draft video ready. SRT subtitles are available separately. Current visuals are still images with camera motion; true AI video and voice cloning are not connected yet.')}catch(e){say('Render failed: '+e.message)}finally{$('render').disabled=false}};
 })();
 </script><script>
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', {scope: './'}).catch(error => {
       console.warn('SHORTVERSE offline support unavailable:', error);
