@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
 
+
+async def read_upload_limited(upload: UploadFile, max_bytes: int, label: str) -> bytes:
+    """Read at most max_bytes plus one byte so oversized uploads never fill memory."""
+    payload = await upload.read(max_bytes + 1)
+    if not payload or len(payload) > max_bytes:
+        raise HTTPException(413, f"{label} must be between 1 byte and {max_bytes // (1024 * 1024)} MB.")
+    return payload
+
 app = FastAPI(title="SHORTVERSE AI Studio Backend", version="3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
@@ -831,9 +839,7 @@ async def upload_character_reference(job_id: str, reference: UploadFile = File(.
     suffix = Path(reference.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, "Upload a PNG, JPG, JPEG, or WEBP reference image.")
-    payload = await reference.read()
-    if not payload or len(payload) > 10 * 1024 * 1024:
-        raise HTTPException(413, "Reference image must be between 1 byte and 10 MB.")
+    payload = await read_upload_limited(reference, 10 * 1024 * 1024, "Reference image")
     refs = folder / "character_references"
     refs.mkdir(exist_ok=True)
     filename = f"reference_{uuid.uuid4().hex[:10]}{suffix}"
@@ -850,9 +856,7 @@ async def upload_voice_sample(job_id: str, sample: UploadFile = File(...)):
     suffix = Path(sample.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, or OGG voice sample.")
-    payload = await sample.read()
-    if not payload or len(payload) > 25 * 1024 * 1024:
-        raise HTTPException(413, "Voice sample must be between 1 byte and 25 MB.")
+    payload = await read_upload_limited(sample, 25 * 1024 * 1024, "Voice sample")
     target = folder / ("voice_reference" + suffix)
     target.write_bytes(payload)
     data["voice_reference_file"] = target.name
@@ -866,9 +870,7 @@ async def upload_background_music(job_id: str, music: UploadFile = File(...)):
     suffix = Path(music.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, "Upload an MP3, WAV, M4A, AAC, or OGG audio file.")
-    payload = await music.read()
-    if not payload or len(payload) > 20 * 1024 * 1024:
-        raise HTTPException(413, "Audio file must be between 1 byte and 20 MB.")
+    payload = await read_upload_limited(music, 20 * 1024 * 1024, "Audio file")
     target = folder / ("background_music" + suffix)
     target.write_bytes(payload)
     data["background_music"] = target.name
@@ -916,9 +918,7 @@ async def upload_scene_audio(job_id: str, scene_id: int, audio: UploadFile = Fil
     suffix = Path(audio.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, "Upload MP3, WAV, M4A, AAC, or OGG audio.")
-    payload = await audio.read()
-    if not payload or len(payload) > 15 * 1024 * 1024:
-        raise HTTPException(413, "Scene audio must be between 1 byte and 15 MB.")
+    payload = await read_upload_limited(audio, 15 * 1024 * 1024, "Scene audio")
     audio_dir = folder / "scene_audio"
     audio_dir.mkdir(exist_ok=True)
     filename = f"scene_{scene_id}{suffix}"
