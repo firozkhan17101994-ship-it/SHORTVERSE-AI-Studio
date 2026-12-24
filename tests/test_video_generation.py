@@ -119,6 +119,9 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["status"], "failed")
 
 
+    def test_provider_video_response_limit_matches_documented_20_mb_cap(self):
+        self.assertEqual(api.MAX_VIDEO_BYTES, 20 * 1024 * 1024)
+
     def test_declared_content_length_over_limit_is_rejected_before_streaming(self):
         class LargeDeclaredResponse:
             headers = {"content-length": "17"}
@@ -145,7 +148,7 @@ class VideoGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "configured provider response limit"):
             api.read_video_response_limited(ChunkedResponse(), limit=16)
 
-    def test_oversized_provider_video_is_rejected_without_buffering_hundreds_of_mb(self):
+    def test_oversized_provider_video_is_rejected_without_buffering_large_response(self):
         job_id = "g" * 32
         with patch.object(api, "free_video_models", return_value=[{
             "id": "publisher/free-video", "allowed_durations": [4],
