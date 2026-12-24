@@ -3,7 +3,7 @@ import subprocess
 import struct
 from types import SimpleNamespace
 
-from auto_producer_api import ProduceRequest, get_character_anchor, split_script, visual_prompt
+from auto_producer_api import ProduceRequest, TimelineClip, get_character_anchor, split_script, visual_prompt
 
 
 class StoryboardCoreTests(unittest.TestCase):
@@ -1018,3 +1018,13 @@ class ProjectLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse((self.out.parent / "outside.txt").exists())
+
+
+class TimelineClipGroupingTests(unittest.TestCase):
+    def test_group_id_is_preserved_when_timeline_clip_is_serialized(self):
+        clip = TimelineClip(clip_id="clip-a", kind="video", start=0, duration=3, group_id="group-123")
+        self.assertEqual(clip.model_dump()["group_id"], "group-123")
+
+    def test_group_id_rejects_unsafe_characters(self):
+        with self.assertRaises(ValueError):
+            TimelineClip(clip_id="clip-a", kind="video", start=0, duration=3, group_id="group/unsafe")
