@@ -134,6 +134,7 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("appassets.androidplatform.net", source)
 
     def test_android_webview_uses_https_asset_loader_for_backend_cors(self):
+        html = FRONTEND.read_text(encoding="utf-8")
         source = Path("mobile_app/android/app/src/main/java/com/shortverse/studio/MainActivity.java").read_text(encoding="utf-8")
         gradle = Path("mobile_app/android/app/build.gradle").read_text(encoding="utf-8")
         self.assertIn("WebViewAssetLoader", source)
