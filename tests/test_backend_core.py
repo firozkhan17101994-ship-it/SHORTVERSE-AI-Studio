@@ -908,19 +908,24 @@ class ProjectLifecycleTests(unittest.TestCase):
             track["clips"] = []
         saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         self.assertEqual(saved.status_code, 200, saved.text)
-        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+        rendered = self.client.post(f"/api/projects/{self.job_id}/timeline/render", json={"quality": "1080p"})
         self.assertEqual(rendered.status_code, 200, rendered.text)
         download = self.client.get(rendered.json()["download_url"])
         self.assertEqual(download.status_code, 200)
+        self.assertEqual(rendered.json()["width"], 1920)
+        self.assertEqual(rendered.json()["height"], 1080)
         output = self.out / self.job_id / "multitrack_render.mp4"
         probe = subprocess.run([
-            ffprobe, "-v", "error", "-show_entries", "stream=codec_type,start_time:format=duration",
+            ffprobe, "-v", "error", "-show_entries", "stream=codec_type,start_time,width,height:format=duration",
             "-of", "json", str(output)
         ], capture_output=True, text=True, check=True, timeout=30)
         info = json.loads(probe.stdout)
         stream_types = {stream["codec_type"] for stream in info["streams"]}
         self.assertIn("video", stream_types)
         self.assertIn("audio", stream_types)
+        video_stream = next(stream for stream in info["streams"] if stream["codec_type"] == "video")
+        self.assertEqual(video_stream["width"], 1920)
+        self.assertEqual(video_stream["height"], 1080)
         self.assertGreater(float(info["format"]["duration"]), 1.8)
         silence_check = subprocess.run([
             ffmpeg, "-i", str(output), "-af", "silencedetect=noise=-35dB:d=0.1",
