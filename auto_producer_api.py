@@ -352,8 +352,12 @@ def create_storyboard(req: StoryboardRequest):
                 prompt = apply_character_bible(prompt, scene_characters)
             image_name = f"scene_{i}.png"
             if POLLINATIONS_KEY:
-                make_ai_image(prompt, folder / image_name, width, height)
-                scene_status = "ready"
+                try:
+                    make_ai_image(prompt, folder / image_name, width, height)
+                    scene_status = "ready"
+                except Exception:
+                    make_manual_scene_placeholder(folder / image_name, width, height, i)
+                    scene_status = "needs_image"
             else:
                 make_manual_scene_placeholder(folder / image_name, width, height, i)
                 scene_status = "needs_image"
