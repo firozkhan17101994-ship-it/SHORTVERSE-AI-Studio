@@ -426,7 +426,9 @@ class ProjectLifecycleTests(unittest.TestCase):
             track["clips"] = []
         saved = self.client.put(f"/api/projects/{self.job_id}/timeline/tracks", json={"tracks": tracks})
         self.assertEqual(saved.status_code, 200)
+        ffmpeg_commands = []
         def fake_process(command, capture_output=True, text=True, timeout=1800):
+            ffmpeg_commands.append(command)
             if command[0] == "/usr/bin/ffprobe":
                 if "-show_entries" in command and "format=duration:stream=codec_type,width,height" in command:
                     return SimpleNamespace(returncode=0, stdout=json.dumps({
@@ -439,9 +441,12 @@ class ProjectLifecycleTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout="", stderr="")
         with patch.object(auto_producer_api.shutil, "which", side_effect=lambda name: "/usr/bin/"+name), \
              patch.object(auto_producer_api.subprocess, "run", side_effect=fake_process):
-            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render")
+            response = self.client.post(f"/api/projects/{self.job_id}/timeline/render", json={"quality": "1080p"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["status"], "rendered")
+        self.assertEqual(response.json()["width"], 1920)
+        self.assertEqual(response.json()["height"], 1080)
+        self.assertIn("color=c=black:s=1920x1080:r=25:d=2.0", ffmpeg_commands[0])
         download = self.client.get(response.json()["download_url"])
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, b"fake mp4")
