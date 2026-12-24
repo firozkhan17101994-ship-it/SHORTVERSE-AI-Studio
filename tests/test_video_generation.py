@@ -260,5 +260,88 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(state["status"], "failed")
         self.assertIn("image-to-video", state["message"].lower())
 
+
+    def test_provider_media_url_requires_public_https(self):
+        self.assertEqual(
+            api.validate_provider_media_url("https://cdn.example.com/video.mp4"),
+            "https://cdn.example.com/video.mp4",
+        )
+        for url in (
+            "http://cdn.example.com/video.mp4",
+            "https://localhost/video.mp4",
+            "https://127.0.0.1/video.mp4",
+            "https://192.168.1.10/video.mp4",
+            "file:///tmp/video.mp4",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(RuntimeError, "unsafe or invalid"):
+                    api.validate_provider_media_url(url)
+
+    def test_provider_async_failure_is_reported_without_mp4(self):
+        job_id = "i" * 32
+
+        class AsyncSubmitResponse(FakeVideoResponse):
+            status_code = 202
+            def __init__(self):
+                super().__init__(json.dumps({"id": "failed-job"}).encode(), "application/json")
+
+        class FailedJobResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"status": "failed", "error": "Provider rejected generation"}
+
+        def provider_get(url, **kwargs):
+            if "/video/" in url:
+                return AsyncSubmitResponse()
+            if url.endswith("/v1/jobs/failed-job"):
+                return FailedJobResponse()
+            raise AssertionError("Unexpected provider URL: " + url)
+
+        with patch.object(api, "free_video_models", return_value=[{
+            "id": "publisher/free-video", "allowed_durations": [4],
+            "aspect_ratios": ["9:16"],
+        }]), patch.object(api.requests, "get", side_effect=provider_get):
+            api.run_ai_video_job(job_id, {
+                "model": "publisher/free-video", "duration": 4,
+                "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
+            })
+
+        target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+        state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+        self.assertFalse(target.exists())
+        self.assertEqual(state["status"], "failed")
+        self.assertIn("Provider rejected generation", state["message"])
+
+    def test_base64_json_video_is_also_limited_to_provider_cap(self):
+        import base64
+        original_limit = api.MAX_VIDEO_BYTES
+        api.MAX_VIDEO_BYTES = 16
+        try:
+            job_id = "j" * 32
+            oversized = bytes([0, 0, 0, 24]) + b"ftypisom" + b"x" * 32
+            body = {"data": [{"b64_json": base64.b64encode(oversized).decode()}]}
+
+            class JsonVideoResponse(FakeVideoResponse):
+                def __init__(self):
+                    super().__init__(json.dumps(body).encode(), "application/json")
+
+            with patch.object(api, "free_video_models", return_value=[{
+                "id": "publisher/free-video", "allowed_durations": [4],
+                "aspect_ratios": ["9:16"],
+            }]), patch.object(api.requests, "get", return_value=JsonVideoResponse()):
+                api.run_ai_video_job(job_id, {
+                    "model": "publisher/free-video", "duration": 4,
+                    "aspect_ratio": "9:16", "prompt": "A cinematic sunrise over mountains",
+                })
+
+            target = Path(self.temp_dir.name) / job_id / "generated.mp4"
+            state = json.loads((Path(self.temp_dir.name) / job_id / "job.json").read_text())
+            self.assertFalse(target.exists())
+            self.assertEqual(state["status"], "failed")
+            self.assertIn("configured provider response limit", state["message"])
+        finally:
+            api.MAX_VIDEO_BYTES = original_limit
+
 if __name__ == "__main__":
     unittest.main()
