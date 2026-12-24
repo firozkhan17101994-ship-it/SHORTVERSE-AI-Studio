@@ -344,7 +344,9 @@ def get_timeline_render_plan(job_id: str):
     planned_tracks = []
     timeline_end = 0.0
     for track in tracks:
-        if track.get("muted") or not track.get("visible", True):
+        if not track.get("visible", True):
+            continue
+        if track.get("muted") and track.get("track_type") == "audio":
             continue
         planned_clips = []
         for clip in track.get("clips", []):
