@@ -167,6 +167,11 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("#7048F5", icon)
         self.assertIn("#FFFFFF", icon)
 
+    def test_video_and_subtitle_download_links_use_authenticated_download_handler(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        self.assertIn('id="download" download="SHORTVERSE-Short.mp4"', html)
+        self.assertIn('id="subtitles" download="SHORTVERSE-subtitles.srt"', html)
+
     def test_known_backend_url_is_preconfigured_for_first_launch(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn('id="backend" type="url" value="https://shortverse-ai-studio.onrender.com"', html)
