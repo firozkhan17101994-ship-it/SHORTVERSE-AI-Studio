@@ -126,6 +126,9 @@ def default_timeline_tracks(data):
 class AudioSettingsUpdate(BaseModel):
     music_volume: float = Field(default=0.18, ge=0, le=1)
 
+class TimelineRenderRequest(BaseModel):
+    quality: str = Field(default="720p", pattern=r"^(720p|1080p)$")
+
 def split_script(script, count):
     parts = [p.strip() for p in re.split(r'(?<=[.!?।؟])\s+|\n+', script) if p.strip()]
     if len(parts) <= count:
@@ -585,14 +588,17 @@ def get_timeline_render_plan(job_id: str):
 
 
 @app.post("/api/projects/{job_id}/timeline/render")
-def render_multitrack_timeline(job_id: str):
+def render_multitrack_timeline(job_id: str, request: TimelineRenderRequest = TimelineRenderRequest()):
     folder, data = load_project(job_id)
     if not shutil.which("ffmpeg"):
         raise HTTPException(503, "FFmpeg is not installed on this host.")
     plan = get_timeline_render_plan(job_id)
     if not plan["clip_count"] or plan["duration"] <= 0:
         raise HTTPException(400, "Add at least one visible timeline clip before rendering.")
-    width, height = ((720, 1280) if data.get("aspect_ratio") == "9:16" else (1280, 720))
+    if request.quality == "1080p":
+        width, height = ((1080, 1920) if data.get("aspect_ratio") == "9:16" else (1920, 1080))
+    else:
+        width, height = ((720, 1280) if data.get("aspect_ratio") == "9:16" else (1280, 720))
     duration = min(float(plan["duration"]), 3600.0)
     if plan["clip_count"] > 200:
         raise HTTPException(400, "A multitrack render is limited to 200 clips per project.")
