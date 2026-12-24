@@ -5,6 +5,7 @@ import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi import UploadFile, File
 from pydantic import BaseModel, Field
 from gtts import gTTS
@@ -12,6 +13,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 app = FastAPI(title="SHORTVERSE AI Studio Backend", version="3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
+
+# Serve the installable PWA shell from /app while keeping API routes at the root.
+STUDIO_ASSETS = Path(__file__).parent / "mobile_app" / "android" / "app" / "src" / "main" / "assets"
+if STUDIO_ASSETS.is_dir():
+    app.mount("/app", StaticFiles(directory=str(STUDIO_ASSETS), html=True), name="studio-pwa")
 OUT = Path(os.getenv("OUTPUT_DIR", "/tmp/shortverse"))
 OUT.mkdir(parents=True, exist_ok=True)
 POLLINATIONS_KEY = os.getenv("POLLINATIONS_API_KEY", "").strip()
