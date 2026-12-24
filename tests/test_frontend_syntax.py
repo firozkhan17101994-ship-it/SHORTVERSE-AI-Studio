@@ -124,6 +124,13 @@ class FrontendSyntaxTests(unittest.TestCase):
         self.assertIn("SHORTVERSE-thumbnail-", html)
         self.assertIn("scene.status==='needs_image'", html)
 
+    def test_backend_health_check_runs_automatically_on_app_launch(self):
+        html = FRONTEND.read_text(encoding="utf-8")
+        handler = html.index("$('checkBackend').onclick=async()=>{")
+        auto_check = html.index("$('checkBackend').click();", handler)
+        self.assertGreater(auto_check, handler)
+        self.assertIn('id="backendIndicator"', html)
+
     def test_health_status_discloses_free_manual_storyboard_fallback(self):
         html = FRONTEND.read_text(encoding="utf-8")
         self.assertIn("manual_storyboard_fallback", html)
