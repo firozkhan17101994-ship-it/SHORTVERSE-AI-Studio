@@ -432,7 +432,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             if command[0] == "/usr/bin/ffprobe":
                 if "-show_entries" in command and "format=duration:stream=codec_type,width,height" in command:
                     return SimpleNamespace(returncode=0, stdout=json.dumps({
-                        "streams": [{"codec_type": "video", "width": 1280, "height": 720}],
+                        "streams": [{"codec_type": "video", "width": 1920, "height": 1080}],
                         "format": {"duration": "2.0"}
                     }), stderr="")
                 return SimpleNamespace(returncode=0, stdout="video\n", stderr="")
