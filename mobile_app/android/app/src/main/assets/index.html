@@ -348,56 +348,133 @@ body>[hidden]{display:none!important}
  .referenceDashboard .quickAction{font-size:7px;padding:6px 3px}
 }
 
+
+/* Screenshot-matched SHORTVERSE mobile dashboard */
+body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d20 100%);max-width:1180px;padding:16px 18px 92px}
+.referenceHeader{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto 48px!important;align-items:center!important;gap:12px!important;padding:8px 2px 17px!important}
+.referenceHeader .brand{display:flex;align-items:center;gap:10px;font-size:clamp(20px,3vw,34px)!important;letter-spacing:-.7px}
+.referenceHeader .brandLogo{width:58px;height:58px;object-fit:contain}
+.referenceHeader .brand em{font-style:normal;font-weight:400;color:#d8d8f0;display:block;font-size:clamp(17px,2.5vw,30px)}
+.referenceHeader .brandTagline{display:none}
+.referenceHeader .menuLink{border:0;background:transparent;font-size:30px;width:42px}
+.referenceHeader .proPill{display:none}
+.referenceHeader .profileLink{display:grid;place-items:center;width:48px;height:48px;border:1px solid #6d6b9e;border-radius:50%;background:#202443;font-size:23px}
+.backendPill{display:flex;align-items:center;gap:8px;border:1px solid #16bd91;border-radius:22px;padding:10px 14px;background:#062b2a;color:#eafff8;font-size:clamp(10px,1.5vw,16px);white-space:nowrap}
+.backendPill i{width:10px;height:10px;border-radius:50%;background:#00e777;box-shadow:0 0 10px #00e777}
+.referenceHero{min-height:320px!important;padding:28px 34px!important;border-radius:25px!important;border-color:#7657ba!important;background:linear-gradient(100deg,#101633 0%,#181d3c 48%,#0b1730 100%)!important;position:relative}
+.referenceHero .heroCopy{max-width:65%!important}
+.referenceHero .heroCopy h2{font-size:clamp(35px,5.1vw,54px)!important;line-height:1.03!important;margin:8px 0 12px!important}
+.referenceHero .heroCopy h2 span{color:#b65cff}
+.referenceHero .heroFlow{font-size:clamp(12px,1.8vw,20px);white-space:nowrap;color:#f2efff;margin:0 0 25px}
+.referenceHero .primaryLink{border-radius:30px;padding:13px 26px;font-size:clamp(14px,2.1vw,25px);margin-left:4px}
+.referenceHero .primaryLink b{font-size:1.6em;margin-right:10px}
+.referenceHero .heroArt{position:absolute;right:0;top:0;bottom:0;width:43%!important;min-width:0!important;min-height:0!important;border:0;border-radius:0 23px 23px 0;transform:none;background:linear-gradient(90deg,#14183200,#111a35)}
+.referenceHero .heroArt img{width:100%;height:100%;object-fit:cover;opacity:.9;mask-image:linear-gradient(90deg,transparent 0%,#000 25%)}
+.referenceHero .heroCaption{display:none}
+.formatGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 4px 25px}
+.formatCard{display:flex;align-items:center;justify-content:center;gap:14px;min-height:82px;padding:10px;border:1px solid #344e83;border-radius:18px;background:linear-gradient(135deg,#112d4d,#111a38);color:#fff;text-decoration:none}
+.formatCard:nth-child(2){background:linear-gradient(135deg,#132b4b,#1b1b42)}
+.formatCard.timelineCard{background:linear-gradient(135deg,#28214d,#111b3b);border-color:#51448a}
+.formatIcon{font-size:38px;color:#d8e9ff;line-height:1}
+.formatCard b,.formatCard small{display:block;font-size:clamp(12px,1.8vw,20px)}
+.formatCard small{font-weight:400;color:#e0e5f4;margin-top:3px}
+.referenceDashboard{display:block!important;margin:0 4px 25px!important}
+.referenceDashboard .projectsPanel{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin:0 0 28px!important}
+.referenceDashboard .sectionHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}
+.referenceDashboard .sectionHeading h2{font-size:clamp(20px,2.7vw,30px)!important;margin:0!important;display:flex;align-items:center;gap:12px}
+.referenceDashboard .sectionIcon{color:#c17bff;font-size:1.25em}
+.referenceDashboard .sectionHeading>a{color:#ce83ff;text-decoration:none;font-size:clamp(13px,1.8vw,20px);font-weight:700}
+.referenceDashboard .projectActions{margin:0 0 8px!important}
+.referenceDashboard .finalProjectGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.referenceDashboard .finalProjectGrid .projectCard{border:1px solid #455477!important;border-radius:17px!important;background:linear-gradient(145deg,#202a43,#141e35)!important}
+.referenceDashboard .finalProjectGrid .projectCover{height:clamp(120px,18vw,205px)!important}
+.referenceDashboard .finalProjectGrid .projectCardInfo{font-size:clamp(13px,1.8vw,20px)!important;padding:9px 12px 0!important}
+.referenceDashboard .finalProjectGrid .projectCardInfo strong{font-size:1.08em}
+.referenceDashboard .finalProjectGrid .row{padding:0 10px 9px!important}
+.referenceDashboard .quickStartPanel{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin:0!important}
+.quickStartGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.quickStartCard{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:180px;padding:14px 8px;border:1px solid #3977c7;border-radius:21px;background:radial-gradient(ellipse at 50% 0%,#07518b,#102c63 72%);color:#fff;text-decoration:none}
+.quickStartCard.editorCard{border-color:#a45ce4;background:radial-gradient(ellipse at 50% 0%,#65259d,#291653 75%)}
+.quickStartCard.voiceCard{border-color:#20b8c4;background:radial-gradient(ellipse at 50% 0%,#087b82,#073b50 75%)}
+.quickStartIcon{font-size:clamp(40px,6vw,65px);line-height:1.2;color:#a9eaff;text-shadow:0 0 18px #39aaff;margin-bottom:5px}
+.editorCard .quickStartIcon{color:#e2a4ff}.voiceCard .quickStartIcon{color:#7af7ff}
+.quickStartCard b{font-size:clamp(15px,2.2vw,24px);margin-top:4px}
+.quickStartCard small{font-size:clamp(11px,1.7vw,18px);margin-top:5px;color:#dce7ff}
+.referenceBottomNav{position:fixed!important;z-index:20;left:50%!important;bottom:0!important;transform:translateX(-50%);width:min(100%,1180px)!important;grid-template-columns:repeat(4,1fr)!important;padding:12px 20px max(12px,env(safe-area-inset-bottom))!important;border-radius:24px 24px 0 0!important;border:1px solid #27365c!important;background:rgba(7,15,37,.97)!important;backdrop-filter:blur(18px)}
+.referenceBottomNav a{display:flex;flex-direction:column;align-items:center;gap:3px;color:#f4f3ff;text-decoration:none;font-size:clamp(12px,1.6vw,18px)}
+.referenceBottomNav a span{font-size:32px;line-height:1.1}
+.referenceBottomNav a.active{color:#ce82ff}
+.referenceBottomNav .createNav{display:none!important}
+@media(max-width:650px){
+ body{padding:10px 10px 86px}
+ .referenceHeader{grid-template-columns:32px minmax(0,1fr) auto 34px!important;gap:6px!important;padding:4px 0 12px!important}
+ .referenceHeader .brand{font-size:clamp(15px,4vw,22px)!important;gap:5px}
+ .referenceHeader .brandLogo{width:42px;height:42px}
+ .referenceHeader .brand em{font-size:clamp(13px,3.5vw,19px)}
+ .referenceHeader .menuLink{width:30px;height:34px;font-size:25px}
+ .referenceHeader .profileLink{width:34px;height:34px;font-size:17px}
+ .backendPill{padding:7px 9px;font-size:9px;gap:5px}
+ .backendPill i{width:8px;height:8px}
+ .referenceHero{min-height:205px!important;padding:20px 12px!important}
+ .referenceHero .heroCopy{max-width:72%!important}
+ .referenceHero .heroCopy h2{font-size:clamp(26px,7vw,38px)!important}
+ .referenceHero .heroFlow{font-size:clamp(8px,2.5vw,12px);margin-bottom:17px}
+ .referenceHero .primaryLink{font-size:clamp(11px,3vw,15px);padding:10px 13px}
+ .referenceHero .heroArt{width:45%!important}
+ .formatGrid{gap:7px;margin:12px 2px 20px}
+ .formatCard{min-height:66px;gap:6px;padding:6px;border-radius:13px}
+ .formatIcon{font-size:26px}
+ .formatCard b,.formatCard small{font-size:clamp(9px,2.6vw,13px)}
+ .referenceDashboard .sectionHeading h2{font-size:clamp(18px,5vw,24px)!important}
+ .referenceDashboard .finalProjectGrid{gap:8px!important}
+ .referenceDashboard .finalProjectGrid .projectCover{height:clamp(85px,23vw,145px)!important}
+ .referenceDashboard .finalProjectGrid .projectCardInfo{font-size:clamp(10px,3vw,14px)!important;padding:6px 7px 0!important}
+ .referenceDashboard .finalProjectGrid .row button{font-size:8px;padding:4px}
+ .quickStartGrid{gap:7px}
+ .quickStartCard{min-height:125px;padding:8px 3px;border-radius:15px}
+ .quickStartIcon{font-size:35px}
+ .quickStartCard b{font-size:clamp(10px,3vw,14px)}
+ .quickStartCard small{font-size:clamp(8px,2.4vw,11px)}
+ .referenceBottomNav{padding:9px 10px max(9px,env(safe-area-inset-bottom))!important}
+ .referenceBottomNav a{font-size:11px}
+ .referenceBottomNav a span{font-size:26px}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader referenceHeader" id="homeTop">
- <a class="menuLink" href="#backend" aria-label="Open menu and settings">☰</a>
- <div class="brandWrap">
-  <div class="brand"><img class="brandLogo" src="./shortverse-logo.svg" alt="SHORTVERSE AI Studio logo"><em>AI Studio</em></div>
-  <p class="brandTagline">Story to Video • AI Images • Voice • Edit • Export</p>
- </div>
- <a class="proPill" href="#backend" aria-label="Pro features">✦ PRO</a>
+ <a class="menuLink" href="#backend" aria-label="Open settings">☰</a>
+ <div class="brandWrap"><div class="brand"><img class="brandLogo" src="./shortverse-logo.svg" alt="SHORTVERSE logo"><em>AI Studio</em></div></div>
+ <div class="backendPill" id="homeBackendStatus"><i></i> Backend connected</div>
  <a class="profileLink" href="#backend" aria-label="Profile and settings">●</a>
 </header>
 <section class="hero panel referenceHero">
- <div class="heroCopy"><span class="eyebrow">YOUR AI CREATIVE WORKSPACE</span><h2>Turn your story<br>into a <span>video</span></h2><p class="sub">Create scenes, bring images to life, add voice and export your video.</p><a class="primaryLink" href="#aiVideoGenerator">＋ Create New Project</a></div>
- <div class="heroArt" aria-hidden="true"><img src="https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1000&q=85" alt=""><span class="heroCaption">CREATE • ANIMATE • EDIT</span></div>
+ <div class="heroCopy"><h2>Turn your story<br>into a <span>video</span></h2><p class="heroFlow">Script → Scenes → Storyboard → Edit → Export</p><a class="primaryLink" href="#aiVideoGenerator"><b>＋</b> Create New Project</a></div>
+ <div class="heroArt" aria-hidden="true"><img src="https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1000&q=85" alt=""></div>
 </section>
-<section class="homeTools referenceTools" aria-label="SHORTVERSE tools">
- <a class="toolTile featured" href="#aiVideoGenerator"><span class="toolIcon">🎬</span><strong>AI Video</strong><small>Text &amp; Image to Video</small></a>
- <a class="toolTile" href="#storyWorkspace"><span class="toolIcon">✍️</span><strong>Script to Video</strong><small>Story creation</small></a>
- <a class="toolTile" href="#referenceWorkspace"><span class="toolIcon">🖼️</span><strong>AI Storyboard</strong><small>Scenes &amp; references</small></a>
- <a class="toolTile" href="#thumbnailWorkspace"><span class="toolIcon">✨</span><strong>AI Thumbnail</strong><small>Cover design</small></a>
- <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">🎙️</span><strong>Voice &amp; Audio</strong><small>Voice, music, SFX</small></a>
- <a class="toolTile" href="#editorWorkspace"><span class="toolIcon">✂️</span><strong>Video Editor</strong><small>Edit your scenes</small></a>
- <a class="toolTile" href="#editorWorkspace"><span class="toolIcon">🎞️</span><strong>Multitrack</strong><small>Timeline editor</small></a>
- <a class="toolTile" href="#editorWorkspace"><span class="toolIcon">🧑‍🎨</span><strong>Characters</strong><small>Character Bible</small></a>
- <a class="toolTile" href="#audioWorkspace"><span class="toolIcon">🎵</span><strong>Music Studio</strong><small>Audio controls</small></a>
- <a class="toolTile" href="#rightsGuide"><span class="toolIcon">🛡️</span><strong>Rights Check</strong><small>Safe publishing</small></a>
+<section class="formatGrid" aria-label="Create video format">
+ <a class="formatCard" href="#aiVideoGenerator" data-video-ratio="9:16"><span class="formatIcon">▯</span><span><b>9:16 Shorts</b><small>(Vertical)</small></span></a>
+ <a class="formatCard" href="#aiVideoGenerator" data-video-ratio="16:9"><span class="formatIcon">▭</span><span><b>16:9 Video</b><small>(Wide)</small></span></a>
+ <a class="formatCard timelineCard" href="#editorWorkspace"><span class="formatIcon">▱</span><span><b>Multitrack</b><small>Timeline</small></span></a>
 </section>
 <div class="homeDashboard referenceDashboard">
  <section class="homePanel projectsPanel" id="projectLibrary">
-  <div class="sectionHeading"><h2>◷ Recent Projects</h2><a href="#projectList">View All ›</a></div>
+  <div class="sectionHeading"><h2><span class="sectionIcon">◷</span> Recent Projects</h2><a href="#projectList">View All ›</a></div>
   <div class="projectActions"><button id="refreshProjects" class="secondary" type="button">Refresh</button><label class="tag" for="restoreFile">Restore ZIP</label><input id="restoreFile" type="file" accept=".zip,application/zip"><button id="restoreProject" class="secondary" type="button">Import ZIP</button></div>
   <div id="projectList" class="projectGrid finalProjectGrid"></div>
  </section>
- <aside class="homePanel quickPanel">
-  <div class="sectionHeading"><h2>⚡ AI Quick Tools</h2></div>
-  <a class="quickAction" href="#referenceWorkspace"><span>▧</span><b>AI Storyboard</b></a>
-  <a class="quickAction purple" href="#editorWorkspace"><span>🎬</span><b>Open Editor</b></a>
-  <a class="quickAction" href="#thumbnailWorkspace"><span>✦</span><b>Thumbnail Maker</b></a>
-  <a class="quickAction purple" href="#audioWorkspace"><span>♬</span><b>Voice &amp; Audio</b></a>
- </aside>
- <section class="homePanel storagePanel">
-  <div class="storageHeading"><span>▣</span><strong>Storage &amp; Projects</strong><small>Project library</small></div>
-  <p class="storageNote">Your saved projects appear in Recent Projects. Refresh the list or restore a project ZIP.</p>
+ <section class="homePanel quickStartPanel">
+  <div class="sectionHeading"><h2><span class="sectionIcon">ϟ</span> Quick Start</h2></div>
+  <div class="quickStartGrid">
+   <a class="quickStartCard storyboardCard" href="#referenceWorkspace"><span class="quickStartIcon">▧</span><b>AI Storyboard</b><small>Script to Scenes</small></a>
+   <a class="quickStartCard editorCard" href="#editorWorkspace"><span class="quickStartIcon">▣</span><b>Open Editor</b><small>Edit &amp; Animate</small></a>
+   <a class="quickStartCard voiceCard" href="#audioWorkspace"><span class="quickStartIcon">♬</span><b>Voice &amp; Audio</b><small>AI Voice, Music, SFX</small></a>
+  </div>
  </section>
 </div>
 <nav class="bottomNav referenceBottomNav" aria-label="Main navigation">
  <a href="#homeTop"><span>⌂</span>Home</a>
  <a href="#projectLibrary"><span>▱</span>Projects</a>
- <a class="createNav" href="#aiVideoGenerator"><span>＋</span>Create</a>
- <a href="#storyWorkspace"><span>▤</span>Templates</a>
- <a href="#backend"><span>●</span>Profile</a>
+ <a href="#editorWorkspace"><span>▣</span>Studio</a>
+ <a href="#backend"><span>⚙</span>Settings</a>
 </nav>
 <section class="panel" id="aiVideoGenerator" style="border-color:#9b68ff;background:linear-gradient(145deg,#211743,#10182d)">
  <span class="eyebrow">CORE FEATURE · TEXT TO VIDEO</span>
