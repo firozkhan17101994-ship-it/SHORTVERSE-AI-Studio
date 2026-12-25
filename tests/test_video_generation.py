@@ -29,6 +29,18 @@ class VideoGenerationTests(unittest.TestCase):
         api.POLLINATIONS_KEY = self.old_key
         self.temp_dir.cleanup()
 
+    def test_catalogue_request_is_explicitly_free_only(self):
+        class CatalogueResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"models": [{"id": "publisher/free-video"}]}
+
+        with patch.object(api.requests, "get", return_value=CatalogueResponse()) as provider:
+            models = api.free_video_models()
+        self.assertEqual(models[0]["id"], "publisher/free-video")
+        self.assertEqual(provider.call_args.kwargs["params"], {"free": "true"})
+
     def test_free_model_duration_and_ratio_are_checked_before_provider_call(self):
         job_id = "a" * 32
         with patch.object(api, "free_video_models", return_value=[{
