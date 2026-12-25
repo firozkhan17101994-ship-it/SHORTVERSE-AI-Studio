@@ -532,6 +532,22 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
  .referenceDashboard .quickStartGrid{padding-bottom:0!important}
  .referenceDashboard .quickStartCard{min-height:178px!important;padding:12px 5px 14px!important}
 }
+
+/* Definitive WebView layout fix: navigation is a normal block after all home content */
+@media(max-width:900px){
+ body{padding-bottom:16px!important;overflow-x:hidden!important}
+ .referenceBottomNav{position:static!important;display:grid!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;float:none!important;clear:both!important;width:100%!important;max-width:none!important;margin:30px 0 0!important;z-index:2!important}
+ .referenceDashboard{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;padding-bottom:0!important;margin-bottom:0!important}
+ .referenceDashboard .quickStartPanel{display:block!important;height:auto!important;min-height:0!important;margin:26px 0 26px!important;padding:0 0 12px!important;overflow:visible!important}
+ .referenceDashboard .quickStartGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important}
+ .referenceDashboard .quickStartCard{display:flex!important;min-height:178px!important;height:auto!important;overflow:visible!important}
+}
+@media(max-width:650px){
+ .referenceBottomNav{padding:12px 8px 14px!important;border-radius:22px!important}
+ .referenceBottomNav a{min-width:0!important}
+ .referenceDashboard .quickStartPanel{margin-bottom:30px!important}
+ .referenceDashboard .quickStartCard{min-height:184px!important;padding:12px 5px 16px!important}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader referenceHeader" id="homeTop">
  <a class="menuLink" href="#backend" aria-label="Open settings">☰</a>
