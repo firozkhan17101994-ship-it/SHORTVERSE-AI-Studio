@@ -344,23 +344,33 @@ VIDEO_INPUTS.mkdir(parents=True, exist_ok=True)
 
 def free_video_models():
     if not POLLINATIONS_KEY:
-        raise HTTPException(503, "AI video provider key is not configured on the backend.")
+        raise HTTPException(503, "CONFIG_MISSING: Render backend mein POLLINATIONS_API_KEY configured nahi hai. Key set hone tak generation disabled rahegi.")
     try:
-        # Pollinations documents free=true as zero generation price, eligible
-        # Quest balance, and no surcharges. Never fall back to paid catalogue.
+        # Strictly request only provider-listed zero-price models. Never query paid catalogue.
         response = requests.get("https://gen.pollinations.ai/video/models",
             params={"free":"true"}, headers={"Authorization":"Bearer "+POLLINATIONS_KEY},
             timeout=30)
+        if response.status_code in (401, 403):
+            raise HTTPException(response.status_code,
+                "KEY_OR_ACCOUNT_DENIED: Pollinations ne key/account request reject ki. Key permissions aur eligible account balance dashboard par check karein. Generation submit nahi hui.")
+        if response.status_code == 429:
+            raise HTTPException(429, "RATE_LIMIT: Pollinations request limit reached. Thodi der baad refresh karein.")
+        if response.status_code >= 500:
+            raise HTTPException(502, "PROVIDER_UNAVAILABLE: Pollinations video catalogue abhi unavailable hai. Baad mein retry karein.")
         response.raise_for_status()
         payload = response.json()
         models = payload if isinstance(payload, list) else payload.get("data", payload.get("models", []))
         if not isinstance(models, list):
-            raise RuntimeError("Provider returned an invalid free-model catalogue.")
+            raise HTTPException(502, "INVALID_CATALOGUE: Pollinations ne unexpected model-list format diya.")
         return [m for m in models if isinstance(m, dict)]
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(502, "Could not load the free AI video model catalogue: "+str(exc))
+    except requests.Timeout:
+        raise HTTPException(504, "PROVIDER_TIMEOUT: Free model list load hone mein timeout hua. Refresh karke dobara try karein.")
+    except requests.RequestException:
+        raise HTTPException(502, "PROVIDER_CONNECTION: Pollinations se connection nahi ho saka. Backend network/provider status check karein.")
+    except (ValueError, TypeError):
+        raise HTTPException(502, "INVALID_CATALOGUE: Pollinations ka model-list response read nahi ho saka.")
 
 @app.get("/api/video/models")
 def list_free_video_models():
@@ -381,7 +391,8 @@ def list_free_video_models():
             "video_capabilities": item.get("video_capabilities") or item.get("videoCapabilities") or {}
         })
     return {"models": safe, "free_only": True, "billing_guard": "provider-free-filter",
-            "generation_price": 0, "surcharges_allowed": False, "count": len(safe)}
+            "generation_price": 0, "surcharges_allowed": False, "count": len(safe),
+            "diagnostic": ("FREE_CATALOGUE_EMPTY: Pollinations ne abhi koi eligible free video model return nahi kiya. Account eligibility/balance, key permissions, aur region availability check karein. Paid models load nahi kiye gaye; generation submit nahi hui." if not safe else "OK")}
 
 def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytearray:
     """Read a provider response incrementally without a second full-size join copy."""
