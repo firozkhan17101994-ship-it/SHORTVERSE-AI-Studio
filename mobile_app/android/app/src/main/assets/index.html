@@ -519,6 +519,19 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
  .referenceDashboard .quickStartCard{min-height:172px!important;padding:12px 5px 16px!important}
  .referenceBottomNav{min-height:92px!important}
 }
+
+/* Mobile fix: keep navigation in document flow so it cannot cover Quick Start */
+@media(max-width:900px){
+ .referenceBottomNav{position:sticky!important;left:auto!important;bottom:0!important;transform:none!important;width:calc(100% + 20px)!important;margin:28px -10px 0!important;z-index:60!important}
+ body{padding-bottom:12px!important}
+ .referenceDashboard{padding-bottom:12px!important}
+ .referenceDashboard .quickStartPanel{margin-bottom:24px!important;padding-bottom:12px!important}
+}
+@media(max-width:650px){
+ .referenceBottomNav{min-height:92px!important;padding:10px 10px max(10px,env(safe-area-inset-bottom))!important}
+ .referenceDashboard .quickStartGrid{padding-bottom:0!important}
+ .referenceDashboard .quickStartCard{min-height:178px!important;padding:12px 5px 14px!important}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader referenceHeader" id="homeTop">
  <a class="menuLink" href="#backend" aria-label="Open settings">☰</a>
