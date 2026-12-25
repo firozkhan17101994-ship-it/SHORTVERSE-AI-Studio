@@ -61,6 +61,19 @@ class VideoGenerationTests(unittest.TestCase):
         self.assertEqual(models, [])
         self.assertEqual(provider.call_args.kwargs["params"], {"free": "true"})
 
+    def test_malformed_free_catalogue_payload_returns_safe_diagnostic(self):
+        class MalformedCatalogueResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return "unexpected-provider-payload"
+
+        with patch.object(api.requests, "get", return_value=MalformedCatalogueResponse()):
+            with self.assertRaises(api.HTTPException) as caught:
+                api.free_video_models()
+        self.assertEqual(caught.exception.status_code, 502)
+        self.assertIn("INVALID_CATALOGUE", caught.exception.detail)
+
     def test_catalogue_request_is_explicitly_free_only(self):
         class CatalogueResponse:
             def raise_for_status(self):
