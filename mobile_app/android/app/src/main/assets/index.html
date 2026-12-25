@@ -501,6 +501,24 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
 .referenceDashboard .finalProjectGrid .projectCard .durationBadge{top:auto;bottom:68px}
 .referenceDashboard .quickStartPanel{margin-bottom:22px!important}
 @media(max-width:650px){.referenceDashboard .finalProjectGrid .projectCard .projectCover{height:clamp(95px,25vw,145px)}}
+
+/* Final fix: fixed bottom navigation must never cover homepage content */
+@media(max-width:900px){
+ body{padding-bottom:calc(190px + env(safe-area-inset-bottom))!important}
+ .referenceDashboard{padding-bottom:calc(115px + env(safe-area-inset-bottom))!important}
+ .referenceDashboard .quickStartPanel{margin-bottom:30px!important;padding-bottom:18px!important}
+ .referenceDashboard .quickStartGrid{padding-bottom:8px!important}
+ .referenceDashboard .quickStartCard{min-height:150px!important}
+ .referenceBottomNav{min-height:88px!important;padding-bottom:max(14px,env(safe-area-inset-bottom))!important}
+}
+@media(max-width:650px){
+ body{padding-bottom:calc(205px + env(safe-area-inset-bottom))!important}
+ .referenceDashboard{padding-bottom:calc(125px + env(safe-area-inset-bottom))!important}
+ .referenceDashboard .quickStartPanel{margin-bottom:36px!important;padding-bottom:22px!important}
+ .referenceDashboard .quickStartGrid{align-items:stretch!important}
+ .referenceDashboard .quickStartCard{min-height:172px!important;padding:12px 5px 16px!important}
+ .referenceBottomNav{min-height:92px!important}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader referenceHeader" id="homeTop">
  <a class="menuLink" href="#backend" aria-label="Open settings">☰</a>
