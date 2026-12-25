@@ -890,7 +890,7 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
 (function(){
  const body=document.body,header=document.querySelector('.appHeader'),nav=document.querySelector('.bottomNav');
  if(!header||!nav)return;
- const homeRoots=[header,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.recentProjectsFinal,.quickStartSection'))];
+ const homeRoots=[header,...Array.from(body.children).filter(el=>el.matches('.hero,.formatGrid,.homeDashboard,.recentProjectsFinal,.quickStartSection'))];
  const homeSet=new Set(homeRoots);
  const bar=document.createElement('div');bar.className='screenTopbar';bar.innerHTML='<button type="button" class="screenBack" aria-label="Back to Home"><span aria-hidden="true">‹</span><span class="backLabel">Back</span></button><strong class="screenTitle">SHORTVERSE</strong><span class="screenHomeMark">AI Studio</span>';
  header.insertAdjacentElement('afterend',bar);
@@ -919,6 +919,20 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
  function resolve(){const id=location.hash.slice(1);show(id&&id!=='homeTop'?id:header,false)}
  window.addEventListener('popstate',resolve);window.addEventListener('hashchange',resolve);
  resolve();
+})();
+</script>
+
+<script>
+(function(){
+ document.querySelectorAll('[data-video-ratio]').forEach(card=>card.addEventListener('click',()=>{
+  const ratio=card.getAttribute('data-video-ratio'),select=document.getElementById('aiVideoRatio');
+  if(select){select.value=ratio;select.dispatchEvent(new Event('change',{bubbles:true}));}
+ }));
+ const health=document.getElementById('health'),pill=document.getElementById('homeBackendStatus');
+ if(health&&pill){
+  const sync=()=>{const ok=/connected|healthy|online/i.test(health.textContent||'')&&!/disconnected|unavailable|error/i.test(health.textContent||'');pill.innerHTML='<i></i> '+(ok?'Backend connected':'Checking backend');pill.classList.toggle('offline',!ok)};
+  sync();new MutationObserver(sync).observe(health,{subtree:true,childList:true,characterData:true});
+ }
 })();
 </script>
 </body></html>
