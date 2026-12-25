@@ -448,7 +448,7 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
 </header>
 <section class="hero panel referenceHero">
  <div class="heroCopy"><h2>Turn your story<br>into a <span>video</span></h2><p class="heroFlow">Script → Scenes → Storyboard → Edit → Export</p><a class="primaryLink" href="#aiVideoGenerator"><b>＋</b> Create New Project</a></div>
- <div class="heroArt" aria-hidden="true"><img src="./shortverse-hero.jpg" alt=""></div>
+ <div class="heroArt" aria-hidden="true"><img src="./shortverse-hero.svg" alt=""></div>
 </section>
 <section class="formatGrid" aria-label="Create video format">
  <a class="formatCard" href="#aiVideoGenerator" data-video-ratio="9:16"><span class="formatIcon">▯</span><span><b>9:16 Shorts</b><small>(Vertical)</small></span></a>
@@ -457,7 +457,7 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
 </section>
 <div class="homeDashboard referenceDashboard">
  <section class="homePanel projectsPanel" id="projectLibrary">
-  <div class="sectionHeading"><h2><span class="sectionIcon">◷</span> Recent Projects</h2><a href="#projectList">View All ›</a></div>
+  <div class="sectionHeading"><h2><span class="sectionIcon">◷</span> Recent Projects</h2><a href="#projectLibrary">View All ›</a></div>
   <div class="projectActions"><button id="refreshProjects" class="secondary" type="button">Refresh</button><label class="tag" for="restoreFile">Restore ZIP</label><input id="restoreFile" type="file" accept=".zip,application/zip"><button id="restoreProject" class="secondary" type="button">Import ZIP</button></div>
   <div id="projectList" class="projectGrid finalProjectGrid"></div>
  </section>
@@ -887,7 +887,8 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
  loadModels();
 })();
 </script>
-\n<script>
+
+<script>
 (function(){
  const body=document.body,header=document.querySelector('.appHeader'),nav=document.querySelector('.bottomNav');
  if(!header||!nav)return;
@@ -934,6 +935,22 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   const sync=()=>{const ok=/connected|healthy|online/i.test(health.textContent||'')&&!/disconnected|unavailable|error/i.test(health.textContent||'');pill.innerHTML='<i></i> '+(ok?'Backend connected':'Checking backend');pill.classList.toggle('offline',!ok)};
   sync();new MutationObserver(sync).observe(health,{subtree:true,childList:true,characterData:true});
  }
+})();
+</script>
+
+<script>
+(function(){
+ const list=document.getElementById('projectList');
+ const refresh=document.getElementById('refreshProjects');
+ if(refresh&&list){
+  const load=()=>refresh.click();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});
+  else setTimeout(load,250);
+ }
+ const hero=document.querySelector('.referenceHero .heroArt img');
+ if(hero){hero.addEventListener('error',()=>{hero.style.display='none';hero.parentElement.style.background='linear-gradient(110deg,#11162d 0%,#26304b 48%,#d18b58 100%)'});hero.addEventListener('load',()=>{hero.style.display='block'})}
+ const header=document.querySelector('.referenceHeader');
+ if(header){header.style.display='grid';header.style.gridTemplateColumns='38px minmax(0,1fr) auto 38px';header.style.alignItems='center';header.style.gap='8px'}
 })();
 </script>
 </body></html>
