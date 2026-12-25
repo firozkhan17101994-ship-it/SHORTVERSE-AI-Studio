@@ -29,6 +29,38 @@ class VideoGenerationTests(unittest.TestCase):
         api.POLLINATIONS_KEY = self.old_key
         self.temp_dir.cleanup()
 
+    def test_missing_provider_key_has_safe_configuration_diagnostic(self):
+        api.POLLINATIONS_KEY = ""
+        with self.assertRaises(api.HTTPException) as caught:
+            api.free_video_models()
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertIn("CONFIG_MISSING", caught.exception.detail)
+
+    def test_invalid_provider_key_has_safe_diagnostic(self):
+        class DeniedResponse:
+            status_code = 401
+            def raise_for_status(self):
+                import requests
+                raise requests.HTTPError("unauthorized")
+
+        with patch.object(api.requests, "get", return_value=DeniedResponse()):
+            with self.assertRaises(api.HTTPException) as caught:
+                api.free_video_models()
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertIn("KEY_OR_ACCOUNT_DENIED", caught.exception.detail)
+
+    def test_empty_free_catalogue_is_not_replaced_with_paid_models(self):
+        class EmptyCatalogueResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"models": []}
+
+        with patch.object(api.requests, "get", return_value=EmptyCatalogueResponse()) as provider:
+            models = api.free_video_models()
+        self.assertEqual(models, [])
+        self.assertEqual(provider.call_args.kwargs["params"], {"free": "true"})
+
     def test_catalogue_request_is_explicitly_free_only(self):
         class CatalogueResponse:
             def raise_for_status(self):
