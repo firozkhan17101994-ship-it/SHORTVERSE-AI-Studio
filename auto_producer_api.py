@@ -346,12 +346,16 @@ def free_video_models():
     if not POLLINATIONS_KEY:
         raise HTTPException(503, "AI video provider key is not configured on the backend.")
     try:
+        # Pollinations documents free=true as zero generation price, eligible
+        # Quest balance, and no surcharges. Never fall back to paid catalogue.
         response = requests.get("https://gen.pollinations.ai/video/models",
             params={"free":"true"}, headers={"Authorization":"Bearer "+POLLINATIONS_KEY},
             timeout=30)
         response.raise_for_status()
         payload = response.json()
         models = payload if isinstance(payload, list) else payload.get("data", payload.get("models", []))
+        if not isinstance(models, list):
+            raise RuntimeError("Provider returned an invalid free-model catalogue.")
         return [m for m in models if isinstance(m, dict)]
     except HTTPException:
         raise
@@ -376,7 +380,8 @@ def list_free_video_models():
             "allowed_durations": item.get("allowed_durations") or [],
             "video_capabilities": item.get("video_capabilities") or item.get("videoCapabilities") or {}
         })
-    return {"models": safe, "free_only": True, "count": len(safe)}
+    return {"models": safe, "free_only": True, "billing_guard": "provider-free-filter",
+            "generation_price": 0, "surcharges_allowed": False, "count": len(safe)}
 
 def read_video_response_limited(response, limit: int = MAX_VIDEO_BYTES) -> bytearray:
     """Read a provider response incrementally without a second full-size join copy."""
@@ -451,11 +456,13 @@ def run_ai_video_job(job_id: str, request_data: dict):
             raise RuntimeError("Selected aspect ratio is not supported by this free model.")
         state.update({"progress":15,"message":"Generating your video. This can take several minutes."})
         state_file.write_text(json.dumps(state), encoding="utf-8")
+        # Optional safety checks can add fees; do not enable them for this free-only app.
         endpoint = "https://gen.pollinations.ai/video/" + quote(request_data["prompt"], safe="")
         video_params = {
             "model":requested_model,
             "duration":request_data["duration"],
-            "aspectRatio":request_data["aspect_ratio"]
+            "aspectRatio":request_data["aspect_ratio"],
+            "safe": "false"
         }
         if request_data.get("image_url"):
             video_params["image"] = request_data["image_url"]
