@@ -350,7 +350,8 @@ def free_video_models():
         response = requests.get("https://gen.pollinations.ai/video/models",
             params={"free":"true"}, headers={"Authorization":"Bearer "+POLLINATIONS_KEY},
             timeout=30)
-        status_code = getattr(response, "status_code", 200)\n        if status_code in (401, 403):
+        status_code = getattr(response, "status_code", 200)
+        if status_code in (401, 403):
             raise HTTPException(status_code,
                 "KEY_OR_ACCOUNT_DENIED: Pollinations ne key/account request reject ki. Key permissions aur eligible account balance dashboard par check karein. Generation submit nahi hui.")
         if status_code == 429:
