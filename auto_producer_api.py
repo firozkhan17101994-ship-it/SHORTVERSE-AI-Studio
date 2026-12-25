@@ -360,7 +360,12 @@ def free_video_models():
             raise HTTPException(502, "PROVIDER_UNAVAILABLE: Pollinations video catalogue abhi unavailable hai. Baad mein retry karein.")
         response.raise_for_status()
         payload = response.json()
-        models = payload if isinstance(payload, list) else payload.get("data", payload.get("models", []))
+        if isinstance(payload, list):
+            models = payload
+        elif isinstance(payload, dict):
+            models = payload.get("data", payload.get("models", []))
+        else:
+            raise HTTPException(502, "INVALID_CATALOGUE: Pollinations ne unexpected model-list format diya.")
         if not isinstance(models, list):
             raise HTTPException(502, "INVALID_CATALOGUE: Pollinations ne unexpected model-list format diya.")
         return [m for m in models if isinstance(m, dict)]
