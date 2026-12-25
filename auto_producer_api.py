@@ -350,12 +350,12 @@ def free_video_models():
         response = requests.get("https://gen.pollinations.ai/video/models",
             params={"free":"true"}, headers={"Authorization":"Bearer "+POLLINATIONS_KEY},
             timeout=30)
-        if response.status_code in (401, 403):
-            raise HTTPException(response.status_code,
+        status_code = getattr(response, "status_code", 200)\n        if status_code in (401, 403):
+            raise HTTPException(status_code,
                 "KEY_OR_ACCOUNT_DENIED: Pollinations ne key/account request reject ki. Key permissions aur eligible account balance dashboard par check karein. Generation submit nahi hui.")
-        if response.status_code == 429:
+        if status_code == 429:
             raise HTTPException(429, "RATE_LIMIT: Pollinations request limit reached. Thodi der baad refresh karein.")
-        if response.status_code >= 500:
+        if status_code >= 500:
             raise HTTPException(502, "PROVIDER_UNAVAILABLE: Pollinations video catalogue abhi unavailable hai. Baad mein retry karein.")
         response.raise_for_status()
         payload = response.json()
