@@ -937,10 +937,10 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
    const r=await fetch(backend()+'/api/video/models',{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Model list unavailable');
    select.innerHTML='';
    (d.models||[]).forEach(m=>{const o=document.createElement('option');o.value=m.id;const caps=m.video_capabilities||{};o.dataset.startFrame=String(!!(caps.start_frame||caps.startFrame));o.dataset.allowedDurations=JSON.stringify(m.allowed_durations||[]);o.dataset.minDuration=String(m.min_duration??'');o.dataset.maxDuration=String(m.max_duration??'');o.dataset.aspectRatios=JSON.stringify(m.aspect_ratios||[]);o.textContent=m.title+(o.dataset.startFrame==='true'?' · Image→Video':'')+(m.aspect_ratios?.length?' · '+m.aspect_ratios.join(', '):'');select.append(o)});
-   if(!select.options.length)throw Error('Abhi koi free AI video model available nahi hai.');
+   if(!select.options.length)throw Error(d.diagnostic||'FREE_CATALOGUE_EMPTY: Abhi provider ne koi eligible free model return nahi kiya. Paid model load nahi hoga aur generation submit nahi hui.');
    syncVideoControls();
-   $('aiVideoStatus').textContent=(d.count||select.options.length)+' free model(s) available. Paid models hidden.';
-  }catch(e){select.innerHTML='<option value="">No free model available</option>';$('startImageToVideo').disabled=true;$('aiVideoStatus').textContent=e.message}
+   $('aiVideoStatus').textContent=(d.count||select.options.length)+' verified zero-price free model(s) available. Paid models blocked.';
+  }catch(e){select.innerHTML='<option value="">Free model list unavailable</option>';$('startAiVideo').disabled=true;$('startImageToVideo').disabled=true;$('aiVideoStatus').textContent=e.message||'Free model list load nahi hui. Paid generation disabled.'}
  }
  $('aiVideoModel').addEventListener('change',syncVideoControls);
  $('refreshAiVideoModels').addEventListener('click',loadModels);
