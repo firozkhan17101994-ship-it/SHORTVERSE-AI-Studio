@@ -482,6 +482,15 @@ body{background:radial-gradient(ellipse at 50% -12%,#1b2450 0,#071126 48%,#050d2
 .referenceDashboard .projectsPanel{display:block!important}
 .referenceDashboard .finalProjectGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
 @media(max-width:650px){.referenceDashboard .quickStartCard{min-height:135px!important}.referenceDashboard .quickStartPanel{margin-top:24px!important}}
+
+/* Reliable Quick Start restoration and vertical rhythm */
+.referenceDashboard .quickStartPanel{display:block!important;position:relative!important;visibility:visible!important;opacity:1!important;overflow:visible!important;margin-top:28px!important}
+.referenceDashboard .quickStartGrid{display:grid!important;visibility:visible!important;opacity:1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+.referenceDashboard .quickStartCard{display:flex!important;visibility:visible!important;opacity:1!important}
+.referenceDashboard .projectsPanel{margin-bottom:22px!important}
+.referenceDashboard{padding-bottom:22px!important}
+.referenceBottomNav{z-index:50!important}
+@media(max-width:650px){.referenceDashboard .quickStartGrid{gap:8px!important}.referenceDashboard .quickStartPanel{margin-top:22px!important}.referenceDashboard .quickStartCard{min-height:132px!important}}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
 <header class="appHeader referenceHeader" id="homeTop">
  <a class="menuLink" href="#backend" aria-label="Open settings">☰</a>
@@ -953,7 +962,7 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/app/') && (lo
   if(!isHome){
    for(let i=0;i<path.length-1;i++){const p=path[i],keep=path[i+1];Array.from(p.children).forEach(c=>{const hide=c!==keep;c.hidden=hide;if(hide)c.dataset.shortverseScreenHidden='1';else delete c.dataset.shortverseScreenHidden})}
    screen.hidden=false;bar.hidden=false;bar.querySelector('.screenTitle').textContent=titleFor(screen);
-  }else{bar.hidden=true;homeRoots.forEach(root=>{root.hidden=false;delete root.dataset.shortverseScreenHidden;root.querySelectorAll('[data-shortverse-screen-hidden]').forEach(el=>{el.hidden=false;delete el.dataset.shortverseScreenHidden})})}
+  }else{bar.hidden=true;homeRoots.forEach(root=>{root.hidden=false;delete root.dataset.shortverseScreenHidden;root.querySelectorAll('[data-shortverse-screen-hidden]').forEach(el=>{el.hidden=false;delete el.dataset.shortverseScreenHidden})});const dash=document.querySelector('.referenceDashboard'),quick=dash?.querySelector('.quickStartPanel'),grid=quick?.querySelector('.quickStartGrid');if(quick){quick.hidden=false;quick.style.removeProperty('display');delete quick.dataset.shortverseScreenHidden}if(grid){grid.hidden=false;grid.style.setProperty('display','grid','important');delete grid.dataset.shortverseScreenHidden;grid.querySelectorAll('.quickStartCard').forEach(card=>{card.hidden=false;card.style.setProperty('display','flex','important')})}}
   current=isHome?'home':(raw.id||screen.id);
   nav.querySelectorAll('a').forEach(a=>{const href=a.getAttribute('href');a.classList.toggle('active',isHome?href==='#homeTop':href==='#'+raw.id||href==='#'+screen.id)});
   window.scrollTo({top:0,behavior:'instant'});
